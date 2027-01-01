@@ -117,6 +117,7 @@ export function buildWorkerBundle(config, pages) {
     name: config.name,
     domain: config.domain,
     origin,
+    githubRepo: config.repo?.owner && config.repo?.name ? `${config.repo.owner}/${config.repo.name}` : '',
     serverName: config.mcpRegistryName,
     serverTitle: `${config.name} Public Documentation MCP Server`,
     version: config.mcpVersion,
@@ -457,6 +458,37 @@ function applySecurityAndHostHeaders(request, headers) {
   }
 }
 
+let starsCache = { ts: 0, count: null };
+async function handleStars(request) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: { ...CORS_HEADERS, 'Access-Control-Max-Age': '3600' } });
+  }
+  if (!SITE.githubRepo) {
+    return new Response(JSON.stringify({ repo: null, stars: null }), { status: 200, headers: JSON_HEADERS });
+  }
+  if (starsCache.count !== null && Date.now() - starsCache.ts < 600000) {
+    return new Response(JSON.stringify({ repo: SITE.githubRepo, stars: starsCache.count }), {
+      status: 200,
+      headers: { ...JSON_HEADERS, 'Cache-Control': 'public, max-age=300, s-maxage=600' },
+    });
+  }
+  try {
+    const res = await fetch('https://api.github.com/repos/' + SITE.githubRepo, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'AgentAppDeploy/1.0' },
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.stargazers_count === 'number') {
+        starsCache = { ts: Date.now(), count: data.stargazers_count };
+      }
+    }
+  } catch {}
+  return new Response(JSON.stringify({ repo: SITE.githubRepo, stars: starsCache.count }), {
+    status: 200,
+    headers: { ...JSON_HEADERS, 'Cache-Control': 'public, max-age=300, s-maxage=600' },
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -464,6 +496,7 @@ export default {
 
     if (path === '/mcp') return handleMcp(request, env);
     if (path === '/ask') return handleAsk(request);
+    if (path === '/api/stars') return handleStars(request);
 
     // Lowercase /agents.md alias (safe on case-insensitive macOS repos)
     if (['GET', 'HEAD'].includes(request.method) && path === '/agents.md') {

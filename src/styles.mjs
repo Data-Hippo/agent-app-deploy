@@ -265,6 +265,18 @@ img { max-width: 100%; height: auto; display: block; }
   height: 34px;
   padding: 0;
 }
+.gh-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lead);
+}
+.gh-stars[hidden] { display: none; }
 .icon-sun { display: none; }
 html[data-theme="dark"] .icon-sun { display: block; }
 html[data-theme="dark"] .icon-moon { display: none; }

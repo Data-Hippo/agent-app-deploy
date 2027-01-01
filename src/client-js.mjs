@@ -128,6 +128,23 @@ export function buildClientScript(config) {
   document.addEventListener('pointerover', (e) => warmLink(e.target?.closest?.('a[href]')), { passive: true });
   document.addEventListener('focusin', (e) => warmLink(e.target?.closest?.('a[href]')), { passive: true });
 
+  // Live GitHub star count hydration via edge-cached /api/stars
+  const starEls = document.querySelectorAll('[data-github-stars]');
+  if (starEls.length) {
+    const fmt = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n));
+    fetch('/api/stars', { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || typeof d.stars !== 'number') return;
+        starEls.forEach((el) => {
+          const v = el.querySelector('[data-star-val]');
+          if (v) v.textContent = fmt(d.stars);
+          el.hidden = false;
+        });
+      })
+      .catch(() => {});
+  }
+
   // Progressive WebMCP browser tool registration
   if (typeof navigator !== 'undefined' && navigator.modelContext?.registerTool) {
     try {
