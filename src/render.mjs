@@ -470,11 +470,159 @@ function stripStatusPrefix(rawCell) {
   return String(rawCell ?? '').replace(/^\[(PASS|FAIL|WARN|INFO)\]\s+/, '');
 }
 
+function renderBarChart(barChart, sectionId, tableFallbackHtml = '') {
+  if (!barChart || !Array.isArray(barChart.series) || barChart.series.length === 0) return '';
+  const hasTableTab = Boolean(barChart.includeTableTab && tableFallbackHtml);
+  const tabs = [
+    ...barChart.series.map(
+      (s, i) =>
+        `<button type="button" class="tab-btn btn-sm" role="tab" aria-selected="${i === 0 ? 'true' : 'false'}" data-tab-target="${esc(sectionId)}-bar-${i}">${esc(s.label)}</button>`,
+    ),
+    ...(hasTableTab
+      ? [
+          `<button type="button" class="tab-btn btn-sm" role="tab" aria-selected="false" data-tab-target="${esc(sectionId)}-bar-table">Table</button>`,
+        ]
+      : []),
+  ];
+  const tabsHtml =
+    tabs.length > 1
+      ? `<div class="bench-tabs" role="tablist" aria-label="Benchmark workload">${tabs.join('')}</div>`
+      : '';
+
+  const panelsHtml = barChart.series
+    .map((s, i) => {
+      const items = s.items || [];
+      const maxVal = Math.max(...items.map((x) => Number(x.value) || 0), 1);
+      const useLog = barChart.scale === 'log';
+      const minLog = Math.log10(0.1);
+      const maxLog = Math.log10(Math.max(maxVal, 1));
+      const rowsHtml = items
+        .map((item) => {
+          const val = Number(item.value) || 0;
+          const pct = useLog
+            ? Math.max(1.5, Math.min(100, ((Math.log10(Math.max(val, 0.1)) - minLog) / (maxLog - minLog)) * 100))
+            : Math.max(0.8, Math.min(100, (val / maxVal) * 100));
+          const tone = item.tone || 'peer';
+          return `<div class="bench-row bench-tone-${esc(tone)}">
+            <div class="bench-row-head">
+              <span class="bench-name">${esc(item.name)}${item.tag ? ` <span class="bench-tag">${esc(item.tag)}</span>` : ''}</span>
+              <span class="bench-val">${esc(item.display || `${val.toLocaleString('en-US')} ${barChart.unit || 'MiB/s'}`)}${item.meta ? ` <span class="bench-meta">${esc(item.meta)}</span>` : ''}</span>
+            </div>
+            <div class="bench-track"><div class="bench-fill" style="width:${pct.toFixed(2)}%"></div></div>
+          </div>`;
+        })
+        .join('');
+      return `<div class="bench-list" data-tab-panel="${esc(sectionId)}-bar-${i}"${i === 0 ? '' : ' hidden'}>${rowsHtml}</div>`;
+    })
+    .join('');
+
+  const tablePanelHtml = hasTableTab
+    ? `<div class="bench-table-panel" data-tab-panel="${esc(sectionId)}-bar-table" hidden>${tableFallbackHtml}</div>`
+    : '';
+
+  return `<div class="bench-card" data-tabs>
+    <div class="bench-card-head">
+      <div>
+        <div class="bench-card-title">${esc(barChart.title || 'Throughput')}</div>
+        ${barChart.subtitle ? `<div class="bench-card-sub">${esc(barChart.subtitle)}</div>` : ''}
+      </div>
+      ${tabsHtml}
+    </div>
+    ${panelsHtml}
+    ${tablePanelHtml}
+  </div>`;
+}
+
+function renderMatrix(matrix, sectionId, tableFallbackHtml = '') {
+  if (!matrix || !Array.isArray(matrix.columns) || !Array.isArray(matrix.rows)) return '';
+  const hasTableTab = Boolean(matrix.includeTableTab && tableFallbackHtml);
+  const renderCell = (cell) => {
+    const obj = typeof cell === 'string' ? { state: cell } : cell || {};
+    const st = obj.state || 'no';
+    const tip = obj.tip ? ` title="${esc(obj.tip)}"` : '';
+    const glyph = st === 'ok' ? '&#10003;' : st === 'pt' ? '~' : '&#10007;';
+    const label = st === 'ok' ? 'Safe' : st === 'pt' ? 'Partial' : 'Vulnerable or missing';
+    return `<span class="mx-badge mx-${esc(st)}"${tip} aria-label="${esc(obj.tip || label)}">${glyph}</span>`;
+  };
+  const toggleHtml = hasTableTab
+    ? `<div class="bench-tabs" role="tablist" aria-label="View mode">
+        <button type="button" class="tab-btn btn-sm" role="tab" aria-selected="true" data-tab-target="${esc(sectionId)}-mx-grid">${esc(matrix.gridTabLabel || 'Matrix')}</button>
+        <button type="button" class="tab-btn btn-sm" role="tab" aria-selected="false" data-tab-target="${esc(sectionId)}-mx-table">${esc(matrix.tableTabLabel || 'Details')}</button>
+      </div>`
+    : '';
+  const tablePanelHtml = hasTableTab
+    ? `<div class="matrix-details-panel" data-tab-panel="${esc(sectionId)}-mx-table" hidden>${tableFallbackHtml}</div>`
+    : '';
+  return `<div class="matrix-card"${hasTableTab ? ' data-tabs' : ''}>
+    <div class="matrix-legend">
+      <div class="matrix-head-left">
+        <span class="matrix-legend-title">${esc(matrix.title || 'Safety & Bug Matrix')}</span>
+        <div class="matrix-legend-items">
+          <span><span class="mx-badge mx-ok" aria-hidden="true">&#10003;</span> Safe</span>
+          <span><span class="mx-badge mx-pt" aria-hidden="true">~</span> Partial</span>
+          <span><span class="mx-badge mx-no" aria-hidden="true">&#10007;</span> Bug / Missing</span>
+        </div>
+      </div>
+      ${toggleHtml}
+    </div>
+    <div class="matrix-scroll"${hasTableTab ? ` data-tab-panel="${esc(sectionId)}-mx-grid"` : ''}>
+      <table class="matrix-table">
+        <thead>
+          <tr>
+            <th class="mx-sticky">${esc(matrix.rowHeader || 'Check')}</th>
+            ${matrix.columns
+              .map((c, idx) => `<th${idx === 0 ? ' class="mx-hl"' : ''}>${esc(c)}</th>`)
+              .join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${matrix.rows
+            .map(
+              (r) => `<tr>
+            <th scope="row" class="mx-sticky">
+              <div class="mx-row-label">${esc(r.label)}</div>
+              ${r.sub ? `<div class="mx-row-sub">${esc(r.sub)}</div>` : ''}
+            </th>
+            ${(r.cells || [])
+              .map((c, idx) => `<td${idx === 0 ? ' class="mx-hl"' : ''}>${renderCell(c)}</td>`)
+              .join('')}
+          </tr>`,
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+    ${tablePanelHtml}
+  </div>`;
+}
+
 function renderComparisonSection(comp, fallbackId, domain) {
   if (!comp) return '';
   const id = comp.id || fallbackId;
+  const wrapCls = comp.scrollableTable ? 'table-wrap table-scroll' : 'table-wrap';
+  const rawTableInner = comp.columns?.length
+    ? `<table>
+          <thead>
+            <tr>${comp.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>
+          </thead>
+          <tbody>
+            ${(comp.rows || [])
+              .map(
+                (row) =>
+                  `<tr${row.highlight ? ' class="row-highlight"' : ''}>${row.cells.map((cell) => `<td>${renderTableCell(cell)}</td>`).join('')}</tr>`,
+              )
+              .join('')}
+          </tbody>
+        </table>`
+    : '';
+
+  const tableInCardTab = Boolean((comp.barChart?.includeTableTab || comp.matrix?.includeTableTab) && rawTableInner);
   let chartHtml = '';
-  if (comp.chart) {
+  if (comp.barChart) {
+    chartHtml = renderBarChart(comp.barChart, id, rawTableInner);
+  } else if (comp.matrix) {
+    chartHtml = renderMatrix(comp.matrix, id, rawTableInner);
+  } else if (comp.chart) {
     const s = comp.chart;
     const darkImg = s.darkSrc
       ? `<img class="showcase-img-dark" src="${esc(s.darkSrc)}" alt="${esc(s.darkAlt || s.alt)}" width="${s.width || 1200}" height="${s.height || 660}" loading="lazy" decoding="async" />`
@@ -489,23 +637,7 @@ function renderComparisonSection(comp, fallbackId, domain) {
       ${darkImg}
     </div>`;
   }
-  const tableHtml = comp.columns?.length
-    ? `<div class="table-wrap">
-        <table>
-          <thead>
-            <tr>${comp.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>
-          </thead>
-          <tbody>
-            ${(comp.rows || [])
-              .map(
-                (row) =>
-                  `<tr${row.highlight ? ' class="row-highlight"' : ''}>${row.cells.map((cell) => `<td>${renderTableCell(cell)}</td>`).join('')}</tr>`,
-              )
-              .join('')}
-          </tbody>
-        </table>
-      </div>`
-    : '';
+  const tableHtml = !tableInCardTab && rawTableInner ? `<div class="${wrapCls}">${rawTableInner}</div>` : '';
   const footnoteHtml = comp.footnote
     ? `<p class="table-footnote">${esc(comp.footnote)}</p>`
     : '';
@@ -532,8 +664,9 @@ function renderHome(config) {
     ? `<a class="btn btn-lg" href="${esc(hero.secondaryCta.href)}"${hero.secondaryCta.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(hero.secondaryCta.label)}</a>`
     : '';
 
+  const installUnderRight = Boolean(hero.installUnderPreview && hero.codePreview && hero.installCommand);
   const installBar = hero.installCommand
-    ? `<div class="install-bar">
+    ? `<div class="install-bar"${installUnderRight ? ' style="margin-top:12px;"' : ''}>
         <code>${esc(hero.installCommand)}</code>
         <button type="button" class="btn btn-sm" data-copy-text="${esc(hero.installCommand)}">Copy</button>
       </div>`
@@ -558,7 +691,9 @@ function renderHome(config) {
       </dl>
     </aside>`;
   } else if (hero.codePreview) {
-    rightPanel = renderCodeBlock(hero.codePreview.title || 'Quickstart', hero.codePreview.code, hero.codePreview.lang || 'bash');
+    rightPanel =
+      renderCodeBlock(hero.codePreview.title || 'Quickstart', hero.codePreview.code, hero.codePreview.lang || 'bash') +
+      (installUnderRight ? installBar : '');
   }
 
   const heroCopy = `<div>
@@ -570,7 +705,7 @@ function renderHome(config) {
       <a class="btn btn-primary btn-lg" href="${esc(hero.primaryCta.href)}">${esc(hero.primaryCta.label)}</a>
       ${secondaryCta}
     </div>
-    ${installBar}
+    ${installUnderRight ? '' : installBar}
     ${highlightsHtml}
   </div>`;
 
@@ -617,7 +752,7 @@ function renderHome(config) {
           <div class="section-head">
             <div class="section-kicker">${esc(config.featuresKicker || 'Capabilities')}</div>
             <h2>${esc(config.featuresHeading || 'Built for production teams and coding agents')}</h2>
-            <p class="section-sub">${esc(config.description)}</p>
+            ${config.featuresSubtitle !== false ? `<p class="section-sub">${esc(config.featuresSubtitle || config.description)}</p>` : ''}
           </div>
           <div class="card-grid">
             ${config.features
