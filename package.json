@@ -1,6 +1,6 @@
 {
   "name": "agent-app-deploy",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Zero-dependency OSS landing page factory built for 95-100 technical SEO, AI search, and AI-agent readiness scores on Cloudflare Pages.",
   "type": "module",
   "license": "Apache-2.0",
@@ -32,5 +32,18 @@
   },
   "bugs": {
     "url": "https://github.com/Data-Hippo/agent-app-deploy/issues"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "skills/",
+    "templates/",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }
