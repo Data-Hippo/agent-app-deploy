@@ -470,11 +470,115 @@ function stripStatusPrefix(rawCell) {
   return String(rawCell ?? '').replace(/^\[(PASS|FAIL|WARN|INFO)\]\s+/, '');
 }
 
+function renderBarChart(barChart, sectionId) {
+  if (!barChart || !Array.isArray(barChart.series) || barChart.series.length === 0) return '';
+  const tabsHtml =
+    barChart.series.length > 1
+      ? `<div class="bench-tabs" role="tablist" aria-label="Benchmark workload">${barChart.series
+          .map(
+            (s, i) =>
+              `<button type="button" class="tab-btn btn-sm" role="tab" aria-selected="${i === 0 ? 'true' : 'false'}" data-tab-target="${esc(sectionId)}-bar-${i}">${esc(s.label)}</button>`,
+          )
+          .join('')}</div>`
+      : '';
+
+  const panelsHtml = barChart.series
+    .map((s, i) => {
+      const items = s.items || [];
+      const maxVal = Math.max(...items.map((x) => Number(x.value) || 0), 1);
+      const useLog = barChart.scale !== 'linear';
+      const minLog = Math.log10(0.1);
+      const maxLog = Math.log10(Math.max(maxVal, 1));
+      const rowsHtml = items
+        .map((item) => {
+          const val = Number(item.value) || 0;
+          const pct = useLog
+            ? Math.max(2, Math.min(100, ((Math.log10(Math.max(val, 0.1)) - minLog) / (maxLog - minLog)) * 100))
+            : Math.max(2, Math.min(100, (val / maxVal) * 100));
+          const tone = item.tone || 'peer';
+          return `<div class="bench-row bench-tone-${esc(tone)}">
+            <div class="bench-row-head">
+              <span class="bench-name">${esc(item.name)}${item.tag ? ` <span class="bench-tag">${esc(item.tag)}</span>` : ''}</span>
+              <span class="bench-val">${esc(item.display || `${val.toLocaleString('en-US')} ${barChart.unit || 'MiB/s'}`)}</span>
+            </div>
+            <div class="bench-track"><div class="bench-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          </div>`;
+        })
+        .join('');
+      return `<div class="bench-list" data-tab-panel="${esc(sectionId)}-bar-${i}"${i === 0 ? '' : ' hidden'}>${rowsHtml}</div>`;
+    })
+    .join('');
+
+  return `<div class="bench-card" data-tabs>
+    <div class="bench-card-head">
+      <div>
+        <div class="bench-card-title">${esc(barChart.title || 'Throughput')}</div>
+        ${barChart.subtitle ? `<div class="bench-card-sub">${esc(barChart.subtitle)}</div>` : ''}
+      </div>
+      ${tabsHtml}
+    </div>
+    ${panelsHtml}
+  </div>`;
+}
+
+function renderMatrix(matrix) {
+  if (!matrix || !Array.isArray(matrix.columns) || !Array.isArray(matrix.rows)) return '';
+  const renderCell = (cell) => {
+    const obj = typeof cell === 'string' ? { state: cell } : cell || {};
+    const st = obj.state || 'no';
+    const tip = obj.tip ? ` title="${esc(obj.tip)}"` : '';
+    const glyph = st === 'ok' ? '&#10003;' : st === 'pt' ? '~' : '&#10007;';
+    const label = st === 'ok' ? 'Safe' : st === 'pt' ? 'Partial' : 'Vulnerable or missing';
+    return `<span class="mx-badge mx-${esc(st)}"${tip} aria-label="${esc(obj.tip || label)}">${glyph}</span>`;
+  };
+  return `<div class="matrix-card">
+    <div class="matrix-legend">
+      <span class="matrix-legend-title">${esc(matrix.title || 'Safety & Bug Matrix')}</span>
+      <div class="matrix-legend-items">
+        <span><span class="mx-badge mx-ok" aria-hidden="true">&#10003;</span> Safe / Built-in</span>
+        <span><span class="mx-badge mx-pt" aria-hidden="true">~</span> Partial / Opt-in</span>
+        <span><span class="mx-badge mx-no" aria-hidden="true">&#10007;</span> Bug / Missing</span>
+      </div>
+    </div>
+    <div class="matrix-scroll">
+      <table class="matrix-table">
+        <thead>
+          <tr>
+            <th class="mx-sticky">${esc(matrix.rowHeader || 'Check')}</th>
+            ${matrix.columns
+              .map((c, idx) => `<th${idx === 0 ? ' class="mx-hl"' : ''}>${esc(c)}</th>`)
+              .join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${matrix.rows
+            .map(
+              (r) => `<tr>
+            <th scope="row" class="mx-sticky">
+              <div class="mx-row-label">${esc(r.label)}</div>
+              ${r.sub ? `<div class="mx-row-sub">${esc(r.sub)}</div>` : ''}
+            </th>
+            ${(r.cells || [])
+              .map((c, idx) => `<td${idx === 0 ? ' class="mx-hl"' : ''}>${renderCell(c)}</td>`)
+              .join('')}
+          </tr>`,
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
 function renderComparisonSection(comp, fallbackId, domain) {
   if (!comp) return '';
   const id = comp.id || fallbackId;
   let chartHtml = '';
-  if (comp.chart) {
+  if (comp.barChart) {
+    chartHtml = renderBarChart(comp.barChart, id);
+  } else if (comp.matrix) {
+    chartHtml = renderMatrix(comp.matrix);
+  } else if (comp.chart) {
     const s = comp.chart;
     const darkImg = s.darkSrc
       ? `<img class="showcase-img-dark" src="${esc(s.darkSrc)}" alt="${esc(s.darkAlt || s.alt)}" width="${s.width || 1200}" height="${s.height || 660}" loading="lazy" decoding="async" />`
@@ -489,8 +593,9 @@ function renderComparisonSection(comp, fallbackId, domain) {
       ${darkImg}
     </div>`;
   }
+  const wrapCls = comp.scrollableTable ? 'table-wrap table-scroll' : 'table-wrap';
   const tableHtml = comp.columns?.length
-    ? `<div class="table-wrap">
+    ? `<div class="${wrapCls}">
         <table>
           <thead>
             <tr>${comp.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>

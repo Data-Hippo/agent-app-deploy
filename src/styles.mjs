@@ -665,6 +665,207 @@ tr.row-highlight td {
   font-size: 13px;
   color: var(--muted);
 }
+.table-scroll {
+  max-height: 410px;
+  overflow-y: auto;
+}
+.table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Scrollable benchmark bar chart */
+.bench-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+.bench-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--surface-soft);
+  border-bottom: 1px solid var(--line);
+}
+.bench-card-title {
+  font-weight: 700;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.bench-card-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.bench-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bench-list {
+  max-height: 390px;
+  overflow-y: auto;
+  padding: 14px 18px;
+  display: grid;
+  gap: 11px;
+}
+.bench-list[hidden] { display: none; }
+.bench-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 5px;
+  font-size: 13.5px;
+}
+.bench-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+.bench-tone-peer .bench-name {
+  font-weight: 500;
+  color: var(--body);
+}
+.bench-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bench-val {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.bench-tone-primary .bench-val { color: var(--lead); }
+.bench-tone-safe .bench-val { color: var(--good); }
+.bench-track {
+  height: 11px;
+  border-radius: 4px;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+.bench-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: #8b90ad;
+}
+.bench-tone-primary .bench-fill { background: var(--lead); }
+.bench-tone-safe .bench-fill { background: var(--good); }
+.bench-tone-python .bench-fill { background: #5b6cd9; }
+
+/* Scrollable safety & bug matrix */
+.matrix-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+.matrix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 16px;
+  background: var(--surface-soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.matrix-legend-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+}
+.matrix-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+.matrix-scroll {
+  overflow-x: auto;
+}
+.matrix-table {
+  width: 100%;
+  min-width: 920px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.matrix-table th,
+.matrix-table td {
+  padding: 9px 10px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.matrix-table th.mx-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  min-width: 220px;
+  white-space: normal;
+}
+.matrix-table thead th.mx-sticky {
+  background: var(--surface-soft);
+  z-index: 2;
+}
+.matrix-table .mx-hl {
+  background: rgba(36, 55, 178, .055);
+}
+html[data-theme="dark"] .matrix-table .mx-hl {
+  background: rgba(142, 155, 240, .10);
+}
+.matrix-table thead th.mx-hl {
+  color: var(--lead);
+}
+.mx-row-label {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.mx-row-sub {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.mx-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: default;
+}
+.mx-ok { background: #e2f5ec; color: #0d6b4e; }
+.mx-pt { background: #fef4dd; color: #9a5b13; }
+.mx-no { background: #fdecec; color: #a61d24; }
+html[data-theme="dark"] .mx-ok { background: rgba(94, 240, 168, .15); color: #5ef0a8; }
+html[data-theme="dark"] .mx-pt { background: rgba(252, 211, 77, .16); color: #fcd34d; }
+html[data-theme="dark"] .mx-no { background: rgba(252, 165, 165, .16); color: #fca5a5; }
 .status-pill {
   display: inline-block;
   padding: 2px 8px;
