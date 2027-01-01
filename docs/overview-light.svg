@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-label="Agent App Deploy OSS landing page factory pipeline in light mode">
+  <rect width="1200" height="620" fill="#f9f9fc"/>
+  <rect x="24" y="24" width="1152" height="572" rx="12" fill="#ffffff" stroke="#d8dceb" stroke-width="2"/>
+
+  <text x="56" y="82" fill="#2437b2" font-family="ui-monospace, Menlo, monospace" font-size="16" font-weight="700">ZERO-DEPENDENCY OSS SITE FACTORY · CLOUDFLARE PAGES</text>
+  <text x="56" y="122" fill="#141626" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="700">One JSON config to a 100/100 ranked OSS site</text>
+
+  <!-- Column 1: Config -->
+  <rect x="56" y="156" width="320" height="296" rx="10" fill="#f2f3fa" stroke="#dfe2f2" stroke-width="1.5"/>
+  <text x="80" y="194" fill="#2437b2" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="700">1. CONFIG</text>
+  <text x="80" y="226" fill="#141626" font-family="ui-monospace, Menlo, monospace" font-size="22" font-weight="700">site.config.json</text>
+  <rect x="80" y="248" width="272" height="178" rx="6" fill="#ffffff" stroke="#dfe2f2"/>
+  <text x="94" y="280" fill="#2437b2" font-family="ui-monospace, Menlo, monospace" font-size="13.5">"origin": "https://tool.dev"</text>
+  <text x="94" y="308" fill="#141626" font-family="ui-monospace, Menlo, monospace" font-size="13.5">"theme": "minimal"</text>
+  <text x="94" y="336" fill="#141626" font-family="ui-monospace, Menlo, monospace" font-size="13.5">"repo": "org/my-tool"</text>
+  <text x="94" y="364" fill="#116149" font-family="ui-monospace, Menlo, monospace" font-size="13.5">"license": "Apache-2.0"</text>
+  <text x="94" y="396" fill="#686b81" font-family="ui-monospace, Menlo, monospace" font-size="13">// Swap domain in 1 line</text>
+
+  <!-- Arrow 1 -->
+  <path d="M388 304 L424 304 M414 294 L424 304 L414 314" fill="none" stroke="#2437b2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Column 2: Build -->
+  <rect x="436" y="156" width="316" height="296" rx="10" fill="#141626"/>
+  <text x="460" y="194" fill="#a9b3f5" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="700">2. BUILD (0 DEPS)</text>
+  <text x="460" y="226" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="22" font-weight="700">agent-app-deploy</text>
+  <text x="460" y="274" fill="#5ef0a8" font-family="ui-monospace, Menlo, monospace" font-size="38" font-weight="800">&lt; 50 ms</text>
+  <text x="460" y="304" fill="#b6bad6" font-family="system-ui, sans-serif" font-size="16">Pure Node.js 20+ ESM</text>
+  <text x="460" y="346" fill="#eef0fa" font-family="ui-monospace, Menlo, monospace" font-size="15">+ Hashed CSS / JS</text>
+  <text x="460" y="374" fill="#eef0fa" font-family="ui-monospace, Menlo, monospace" font-size="15">+ SHA-256 Agent Skills</text>
+  <text x="460" y="402" fill="#eef0fa" font-family="ui-monospace, Menlo, monospace" font-size="15">+ Local _worker.js Parity</text>
+  <text x="460" y="430" fill="#a9b3f5" font-family="ui-monospace, Menlo, monospace" font-size="15">+ Built-in /api/stars</text>
+
+  <!-- Arrow 2 -->
+  <path d="M764 304 L800 304 M790 294 L800 304 L790 314" fill="none" stroke="#2437b2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Column 3: Edge Output -->
+  <rect x="812" y="156" width="332" height="296" rx="10" fill="#edf7f3" stroke="#cde7dc" stroke-width="1.5"/>
+  <text x="836" y="194" fill="#116149" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="700">3. CLOUDFLARE EDGE</text>
+  <text x="836" y="226" fill="#141626" font-family="ui-monospace, Menlo, monospace" font-size="22" font-weight="700">dist/ + _worker.js</text>
+  <text x="836" y="274" fill="#116149" font-family="ui-monospace, Menlo, monospace" font-size="34" font-weight="800">49 / 49 PASS</text>
+  <text x="836" y="314" fill="#141626" font-family="ui-monospace, Menlo, monospace" font-size="15">GET  / (HTML &lt; 30 KB)</text>
+  <text x="836" y="344" fill="#141626" font-family="ui-monospace, Menlo, monospace" font-size="15">POST /mcp (outputSchema)</text>
+  <text x="836" y="374" fill="#141626" font-family="ui-monospace, Menlo, monospace" font-size="15">GET  /ask?query=...</text>
+  <text x="836" y="404" fill="#141626" font-family="ui-monospace, Menlo, monospace" font-size="15">GET  /llms.txt · /agents.md</text>
+  <text x="836" y="434" fill="#116149" font-family="ui-monospace, Menlo, monospace" font-size="15">*.pages.dev -> noindex</text>
+
+  <!-- Bottom stat strip -->
+  <rect x="56" y="482" width="1088" height="78" rx="8" fill="#f2f3fa" stroke="#dfe2f2"/>
+  <text x="90" y="528" fill="#141626" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="700">npx agent-app-deploy build --config site.config.json --out dist</text>
+  <text x="1114" y="528" text-anchor="end" fill="#2437b2" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="700">$0/mo Edge</text>
+</svg>

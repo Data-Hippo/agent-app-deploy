@@ -4,6 +4,12 @@ A zero-dependency open-source landing page factory built for 95-100 technical SE
 
 Write one `site.config.json` file. Get a fast, lean static site plus a self-contained Cloudflare Pages `_worker.js` with every open standard from [agent-web-ranker](https://github.com/Data-Hippo/agent-web-ranker) wired in on Day 0.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/overview-light.svg">
+  <img alt="Agent App Deploy zero-dependency OSS landing page factory pipeline" src="docs/overview-light.svg" width="100%">
+</picture>
+
 ## What every generated site ships with
 
 - **Lean, fast HTML:** Under 35 KB homepage, `<h1>` within the first 4 KB of `<body>`, external content-hashed CSS and JS (`Cache-Control: public, max-age=31536000, immutable`), zero empty `alt=""` decorative `<img>` tags, Light and Dark mode toggle, and hover `fetch()` pre-warming for Safari and Chrome.
