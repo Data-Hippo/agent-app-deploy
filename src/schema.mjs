@@ -124,6 +124,8 @@ export function loadSiteConfig(configPath, options = {}) {
     skills,
     hero: {
       eyebrow: raw.hero?.eyebrow || `${repo.license} Open Source`,
+      heading: raw.hero?.heading || '',
+      subhead: raw.hero?.subhead || '',
       installCommand: raw.hero?.installCommand || '',
       installLabel: raw.hero?.installLabel || 'Quickstart',
       primaryCta: raw.hero?.primaryCta || { label: 'Get Started', href: '/docs/' },

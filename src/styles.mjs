@@ -289,9 +289,13 @@ html[data-theme="dark"] .icon-moon { display: none; }
 }
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
-  gap: 32px;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+  gap: 28px;
   align-items: start;
+}
+.hero-grid .code-card pre {
+  font-size: 11.8px;
+  padding: 14px 15px;
 }
 .hero-single {
   max-width: 820px;
@@ -347,7 +351,7 @@ h1 {
   border-radius: 11px;
   padding: 10px 12px 10px 14px;
   box-shadow: var(--shadow-card);
-  max-width: 640px;
+  max-width: 720px;
 }
 .install-bar code {
   font-size: 13px;
