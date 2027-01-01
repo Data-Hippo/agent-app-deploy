@@ -35,6 +35,27 @@ export function buildWorkerBundle(config, pages) {
     });
   }
 
+  for (const group of config.catalog || []) {
+    for (const item of group.items || []) {
+      passages.push({
+        id: `catalog-${item.slug || item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        title: `${item.name} (${group.title})`,
+        url: item.siteUrl || item.repoUrl || `${origin}/#${group.id}`,
+        keywords: [
+          item.name.toLowerCase(),
+          (item.slug || '').toLowerCase(),
+          group.id.toLowerCase(),
+          group.title.toLowerCase(),
+          ...(item.tags || []).map((t) => t.toLowerCase()),
+          'open source',
+          'projects',
+          'integrations',
+        ],
+        text: `${item.name} (${item.status || group.title}${item.license ? `, ${item.license}` : ''}): ${item.description}`,
+      });
+    }
+  }
+
   for (const sec of config.docsSections) {
     const body = [...(sec.paragraphs || []), ...(sec.bullets || [])].join(' ');
     passages.push({

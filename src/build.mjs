@@ -44,7 +44,12 @@ export function buildSite({ configPath, outDir, origin, domain, mcpOutPath }) {
   writeRel(root, jsPath.slice(1), js);
   writeRel(root, 'assets/favicon.svg', buildFaviconSvg(config));
 
-  // Copy project-specific static assets (screenshots, custom favicon, diagrams) if configured
+  // Copy shared portfolio assets first (e.g. self-hosted fonts, org logo SVGs)
+  if (config.sharedAssetsDir && existsSync(config.sharedAssetsDir)) {
+    cpSync(config.sharedAssetsDir, join(root, 'assets'), { recursive: true, force: true });
+  }
+
+  // Copy project-specific static assets (screenshots, custom diagrams) if configured
   if (config.assetsDir && existsSync(config.assetsDir)) {
     cpSync(config.assetsDir, join(root, 'assets'), { recursive: true, force: true });
   }

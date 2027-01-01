@@ -19,12 +19,17 @@ function formatPrice(tier) {
   return esc(tier.priceLabel || 'Custom');
 }
 
+function formatLocation(org) {
+  return [org.locality, org.region, org.country].filter(Boolean).join(', ');
+}
+
 function buildJsonLd(config, page) {
   const origin = config.origin;
   const orgId = cleanId(origin, 'organization');
   const siteId = cleanId(origin, 'website');
   const softwareId = cleanId(origin, 'software');
   const pageUrl = `${origin}${page.path}`;
+  const hasAddress = Boolean(config.organization.locality || config.organization.region || config.organization.country);
 
   const org = {
     '@context': 'https://schema.org',
@@ -35,12 +40,16 @@ function buildJsonLd(config, page) {
     ...(config.alternateDomains.length ? { alternateName: config.alternateDomains } : {}),
     url: config.organization.url,
     email: config.organization.email,
-    address: {
-      '@type': 'PostalAddress',
-      addressLocality: config.organization.locality,
-      addressRegion: config.organization.region,
-      addressCountry: config.organization.country,
-    },
+    ...(hasAddress
+      ? {
+          address: {
+            '@type': 'PostalAddress',
+            ...(config.organization.locality ? { addressLocality: config.organization.locality } : {}),
+            ...(config.organization.region ? { addressRegion: config.organization.region } : {}),
+            ...(config.organization.country ? { addressCountry: config.organization.country } : {}),
+          },
+        }
+      : {}),
     areaServed: config.organization.areaServed,
     ...(config.organization.sameAs.length ? { sameAs: config.organization.sameAs } : {}),
     contactPoint: {
@@ -167,23 +176,114 @@ function renderOpenInAi(config, page) {
         </div>`;
 }
 
+function renderHeaderBrand(config) {
+  const b = config.brand;
+  const mark = b.logoSrc
+    ? `<img class="brand-logo-img" src="${esc(b.logoSrc)}" alt="${esc(b.logoAlt)}" width="28" height="28" decoding="async" />`
+    : `<span class="brand-mark" aria-hidden="true">${esc(config.brandMark)}</span>`;
+
+  const mainHomeAttrs = b.homeHref.startsWith('http') ? ' rel="noopener noreferrer"' : '';
+  const productTagHtml = b.productTag
+    ? b.productTagHref
+      ? `<span class="brand-sep" aria-hidden="true"></span><a class="brand-product-tag" href="${esc(b.productTagHref)}">${esc(b.productTag)}</a>`
+      : `<span class="brand-sep" aria-hidden="true"></span><span class="brand-product-tag">${esc(b.productTag)}</span>`
+    : '';
+
+  return `<div class="brand-wrap">
+        <a class="brand" href="${esc(b.homeHref)}"${mainHomeAttrs}>
+          ${mark}
+          <span class="brand-wordmark">${esc(b.logoWordmark)}</span>
+        </a>
+        ${productTagHtml}
+      </div>`;
+}
+
+function renderFooter(config) {
+  const b = config.brand;
+  const loc = formatLocation(config.organization);
+  const year = new Date().getFullYear();
+
+  if (b.footerColumns && b.footerColumns.length > 0) {
+    const colsHtml = b.footerColumns
+      .map(
+        (col) => `<div class="ft-col">
+          <h2>${esc(col.heading)}</h2>
+          ${col.links
+            .map((l) => {
+              const ext = l.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+              return `<a href="${esc(l.href)}"${ext}>${esc(l.label)}</a>`;
+            })
+            .join('')}
+        </div>`,
+      )
+      .join('');
+
+    const wordmarkHtml = b.footerWordmarkSrc
+      ? `<div class="ft-wordmark-wrap"><img class="ft-wordmark-img" src="${esc(b.footerWordmarkSrc)}" alt="${esc(b.footerWordmarkAlt)}" width="1140" height="168" loading="lazy" decoding="async" /></div>`
+      : '';
+
+    return `<footer class="site-footer site-footer-rich">
+    <div class="container">
+      <div class="ft-top">
+        <div class="ft-brand">
+          <a class="brand" href="${esc(b.homeHref)}">
+            ${b.logoSrc ? `<img class="brand-logo-img" src="${esc(b.logoSrc)}" alt="${esc(b.logoAlt)}" width="26" height="26" loading="lazy" decoding="async" />` : `<span class="brand-mark" aria-hidden="true">${esc(config.brandMark)}</span>`}
+            <span class="brand-wordmark">${esc(config.organization.name)}</span>
+          </a>
+          <p class="ft-tagline">${esc(b.footerTagline)}</p>
+          <p class="footer-meta">&copy; ${year} ${esc(config.organization.legalName)}${loc ? ` &middot; ${esc(loc)}` : ''} &middot; ${esc(config.repo.license)}</p>
+        </div>
+        ${colsHtml}
+      </div>
+      ${wordmarkHtml}
+    </div>
+  </footer>`;
+  }
+
+  return `<footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <strong>${esc(config.name)}</strong> by <a href="${esc(config.organization.url)}">${esc(config.organization.name)}</a>
+          <div class="footer-meta">
+            ${esc(config.organization.legalName)}${loc ? ` &middot; ${esc(loc)}` : ''} &middot; ${esc(config.repo.license)} License
+          </div>
+        </div>
+        <div class="footer-links" aria-label="Footer">
+          <a href="/docs/">Docs</a>
+          <a href="/pricing/">Pricing</a>
+          <a href="/contact/">Contact</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="/terms/">Terms</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/AGENTS.md">AGENTS.md</a>
+          <a href="/feed.xml">RSS</a>
+          <a href="/.well-known/mcp/server-card.json">MCP</a>
+        </div>
+      </div>
+    </div>
+  </footer>`;
+}
+
 function renderLayout(config, page, bodyHtml, assets) {
   const canonical = `${config.origin}${page.path}`;
   const mdAlternate = `${config.origin}${page.mdPath}`;
+  const storageKey = config.brand.themeStorageKey || 'aad_theme';
   const navHtml = config.navLinks
     .map((link) => {
       const current = link.href === page.path ? ' aria-current="page"' : '';
-      return `<a href="${esc(link.href)}"${current}>${esc(link.label)}</a>`;
+      const ext = link.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+      return `<a href="${esc(link.href)}"${current}${ext}>${esc(link.label)}</a>`;
     })
     .join('');
-
-  const parentHtml = config.parentBrand
-    ? `<span class="brand-parent">${esc(config.parentBrand.label)}</span>`
-    : '';
 
   const repoAction = config.repo.url
     ? `<a class="btn btn-sm" href="${esc(config.repo.url)}" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>`
     : '';
+
+  const preloadLinks = (config.brand.preloadFonts || [])
+    .map((href) => `<link rel="preload" href="${esc(href)}" as="font" type="font/woff2" crossorigin />`)
+    .join('\n  ');
 
   return `<!doctype html>
 <html lang="en">
@@ -202,6 +302,7 @@ function renderLayout(config, page, bodyHtml, assets) {
   <meta name="twitter:title" content="${esc(page.title)}" />
   <meta name="twitter:description" content="${esc(page.description)}" />
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  ${preloadLinks}
   <link rel="canonical" href="${esc(canonical)}" />
   <link rel="describedby" href="/AGENTS.md" type="text/markdown" title="Public agent instructions" />
   <link rel="describedby" href="/llms.txt" type="text/plain" title="Public site directory for agents" />
@@ -213,7 +314,7 @@ function renderLayout(config, page, bodyHtml, assets) {
   <link rel="ard" href="/.well-known/ard.json" type="application/json" title="Agentic Resource Discovery catalog" />
   <link rel="alternate" type="application/rss+xml" href="${esc(config.origin)}/feed.xml" title="${esc(config.name)} Releases" />
   <link rel="alternate" type="text/markdown" href="${esc(mdAlternate)}" title="Markdown" />
-  <script>(function(){try{var s=localStorage.getItem('aad_theme');var d=s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})();</script>
+  <script>(function(){try{var s=localStorage.getItem(${JSON.stringify(storageKey)});var d=s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})();</script>
   <link rel="stylesheet" href="${esc(assets.cssPath)}" />
   ${buildJsonLd(config, page)}
 </head>
@@ -221,11 +322,7 @@ function renderLayout(config, page, bodyHtml, assets) {
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true">${esc(config.brandMark)}</span>
-        <span>${esc(config.name)}</span>
-        ${parentHtml}
-      </a>
+      ${renderHeaderBrand(config)}
       <nav class="site-nav" aria-label="Primary">
         ${navHtml}
       </nav>
@@ -244,29 +341,7 @@ function renderLayout(config, page, bodyHtml, assets) {
     ${bodyHtml}
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div>
-          <strong>${esc(config.name)}</strong> by <a href="${esc(config.organization.url)}">${esc(config.organization.name)}</a>
-          <div class="footer-meta">
-            ${esc(config.organization.legalName)} &middot; ${esc(config.organization.locality)}, ${esc(config.organization.region)}, ${esc(config.organization.country)} &middot; ${esc(config.repo.license)} License
-          </div>
-        </div>
-        <div class="footer-links" aria-label="Footer">
-          <a href="/docs/">Docs</a>
-          <a href="/pricing/">Pricing</a>
-          <a href="/contact/">Contact</a>
-          <a href="/privacy/">Privacy</a>
-          <a href="/terms/">Terms</a>
-          <a href="/llms.txt">llms.txt</a>
-          <a href="/AGENTS.md">AGENTS.md</a>
-          <a href="/feed.xml">RSS</a>
-          <a href="/.well-known/mcp/server-card.json">MCP</a>
-        </div>
-      </div>
-    </div>
-  </footer>
+  ${renderFooter(config)}
   <script src="${esc(assets.jsPath)}" defer></script>
 </body>
 </html>
@@ -309,8 +384,76 @@ function renderCodeBlock(title, code, lang = 'bash') {
   </div>`;
 }
 
+function renderCatalog(config) {
+  if (!config.catalog || config.catalog.length === 0) return '';
+  const filterButtons = [
+    `<button type="button" class="filter-pill" data-catalog-filter="all" aria-pressed="true">All (${config.catalog.reduce((acc, g) => acc + (g.items?.length || 0), 0)})</button>`,
+    ...config.catalog.map(
+      (g) =>
+        `<button type="button" class="filter-pill" data-catalog-filter="${esc(g.id)}" aria-pressed="false">${esc(g.tabLabel || g.title)} (${g.items?.length || 0})</button>`,
+    ),
+  ].join('');
+
+  const groupsHtml = config.catalog
+    .map((group) => {
+      const cardsHtml = (group.items || [])
+        .map((item) => {
+          const pills = [item.status, item.language, item.license]
+            .filter(Boolean)
+            .map((p) => `<span class="card-tag">${esc(p)}</span>`)
+            .join('');
+          const links = [];
+          if (item.siteUrl) {
+            const ext = item.siteExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+            links.push(`<a class="btn btn-primary btn-sm" href="${esc(item.siteUrl)}"${ext}>${esc(item.siteLabel || 'Project Site')} &#8594;</a>`);
+          }
+          if (item.repoUrl) {
+            links.push(`<a class="btn btn-sm" href="${esc(item.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(item.repoLabel || 'GitHub')} &#8599;</a>`);
+          }
+          return `<article class="card catalog-card">
+            <div class="catalog-card-top">
+              <div class="catalog-pills">${pills}</div>
+              ${item.metric ? `<span class="catalog-metric">${esc(item.metric)}</span>` : ''}
+            </div>
+            <h3>${esc(item.name)}</h3>
+            <p>${esc(item.description)}</p>
+            ${item.role ? `<p class="catalog-role"><strong>Role:</strong> ${esc(item.role)}</p>` : ''}
+            ${links.length ? `<div class="catalog-actions">${links.join('')}</div>` : ''}
+          </article>`;
+        })
+        .join('');
+
+      const noteHtml = group.note
+        ? `<div class="prose-card" style="margin-top:16px;"><p>${esc(group.note)}</p></div>`
+        : '';
+
+      return `<div class="catalog-group" id="${esc(group.id)}" data-catalog-group="${esc(group.id)}">
+        <div class="section-head">
+          <div class="section-kicker">${esc(group.kicker || group.title)}</div>
+          <h2>${esc(group.title)}</h2>
+          ${group.summary ? `<p class="section-sub">${esc(group.summary)}</p>` : ''}
+        </div>
+        <div class="card-grid catalog-grid">${cardsHtml}</div>
+        ${noteHtml}
+      </div>`;
+    })
+    .join('');
+
+  return `<section class="section" id="projects" data-catalog-scope>
+    <div class="container">
+      <div class="catalog-toolbar" role="group" aria-label="Filter open-source projects">
+        ${filterButtons}
+      </div>
+      ${groupsHtml}
+    </div>
+  </section>`;
+}
+
 function renderHome(config) {
   const { hero } = config;
+  const backLinkHtml = config.brand.backLink
+    ? `<a class="back-pill" href="${esc(config.brand.backLink.href)}">&#8592; ${esc(config.brand.backLink.label)}</a>`
+    : '';
   const secondaryCta = hero.secondaryCta
     ? `<a class="btn btn-lg" href="${esc(hero.secondaryCta.href)}"${hero.secondaryCta.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(hero.secondaryCta.label)}</a>`
     : '';
@@ -326,36 +469,40 @@ function renderHome(config) {
     ? `<ul class="hero-highlights">${hero.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>`
     : '';
 
-  const rightPreview = hero.codePreview
-    ? renderCodeBlock(hero.codePreview.title || 'Quickstart', hero.codePreview.code, hero.codePreview.lang || 'bash')
-    : '';
+  let rightPanel = '';
+  if (hero.proofCard && hero.proofCard.length > 0) {
+    rightPanel = `<aside class="proof-card" aria-label="Key highlights">
+      <dl class="proof-metrics">
+        ${hero.proofCard
+          .map(
+            (m) => `<div class="proof-metric">
+          <dt>${esc(m.value)}</dt>
+          <dd>${esc(m.label)}</dd>
+        </div>`,
+          )
+          .join('')}
+      </dl>
+    </aside>`;
+  } else if (hero.codePreview) {
+    rightPanel = renderCodeBlock(hero.codePreview.title || 'Quickstart', hero.codePreview.code, hero.codePreview.lang || 'bash');
+  }
 
-  const heroInner = rightPreview
-    ? `<div class="hero-grid">
-        <div>
-          <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>${esc(hero.eyebrow)}</div>
-          <h1>${esc(hero.heading || config.name)}</h1>
-          <p class="hero-lead">${esc(hero.subhead || config.tagline)}</p>
-          <div class="hero-cta">
-            <a class="btn btn-primary btn-lg" href="${esc(hero.primaryCta.href)}">${esc(hero.primaryCta.label)}</a>
-            ${secondaryCta}
-          </div>
-          ${installBar}
-          ${highlightsHtml}
-        </div>
-        <div>${rightPreview}</div>
-      </div>`
-    : `<div class="hero-single">
-        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>${esc(hero.eyebrow)}</div>
-        <h1>${esc(hero.heading || config.name)}</h1>
-        <p class="hero-lead">${esc(hero.subhead || config.tagline)}</p>
-        <div class="hero-cta">
-          <a class="btn btn-primary btn-lg" href="${esc(hero.primaryCta.href)}">${esc(hero.primaryCta.label)}</a>
-          ${secondaryCta}
-        </div>
-        ${installBar}
-        ${highlightsHtml}
-      </div>`;
+  const heroCopy = `<div>
+    ${backLinkHtml}
+    <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>${esc(hero.eyebrow)}</div>
+    <h1>${esc(hero.heading || config.name)}</h1>
+    <p class="hero-lead">${esc(hero.subhead || config.tagline)}</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary btn-lg" href="${esc(hero.primaryCta.href)}">${esc(hero.primaryCta.label)}</a>
+      ${secondaryCta}
+    </div>
+    ${installBar}
+    ${highlightsHtml}
+  </div>`;
+
+  const heroInner = rightPanel
+    ? `<div class="hero-grid">${heroCopy}<div>${rightPanel}</div></div>`
+    : `<div class="hero-single">${heroCopy}</div>`;
 
   let showcaseHtml = '';
   if (hero.screenshot) {
@@ -388,12 +535,14 @@ function renderHome(config) {
       </div>`
     : '';
 
+  const catalogHtml = renderCatalog(config);
+
   const featuresHtml = config.features.length
     ? `<section class="section" id="features">
         <div class="container">
           <div class="section-head">
-            <div class="section-kicker">Capabilities</div>
-            <h2>Built for production teams and coding agents</h2>
+            <div class="section-kicker">${esc(config.featuresKicker || 'Capabilities')}</div>
+            <h2>${esc(config.featuresHeading || 'Built for production teams and coding agents')}</h2>
             <p class="section-sub">${esc(config.description)}</p>
           </div>
           <div class="card-grid">
@@ -495,8 +644,8 @@ function renderHome(config) {
     ? `<section class="section" id="faq">
         <div class="container">
           <div class="section-head">
-            <div class="section-kicker">FAQ</div>
-            <h2>Common questions</h2>
+            <div class="section-kicker">Questions</div>
+            <h2>Frequently asked questions</h2>
           </div>
           <div class="faq-list">
             ${config.faq
@@ -512,6 +661,24 @@ function renderHome(config) {
       </section>`
     : '';
 
+  const closingHtml = config.closingCta
+    ? `<section class="section">
+        <div class="container">
+          <aside class="closing-cta">
+            <div>
+              ${config.closingCta.kicker ? `<div class="section-kicker">${esc(config.closingCta.kicker)}</div>` : ''}
+              <h2>${esc(config.closingCta.title)}</h2>
+              <p>${esc(config.closingCta.body)}</p>
+            </div>
+            <div class="closing-cta-actions">
+              <a class="btn btn-surface btn-lg" href="${esc(config.closingCta.primaryHref)}"${config.closingCta.primaryExternal ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(config.closingCta.primaryLabel)} &#8594;</a>
+              ${config.closingCta.secondaryHref ? `<a class="closing-cta-link" href="${esc(config.closingCta.secondaryHref)}"${config.closingCta.secondaryExternal ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(config.closingCta.secondaryLabel)} &#8594;</a>` : ''}
+            </div>
+          </aside>
+        </div>
+      </section>`
+    : '';
+
   return `<section class="hero">
       <div class="container">
         ${heroInner}
@@ -519,12 +686,14 @@ function renderHome(config) {
         ${statsHtml}
       </div>
     </section>
+    ${catalogHtml}
     ${featuresHtml}
     ${quickstartHtml}
     ${comparisonHtml}
     ${architectureHtml}
     ${pricingHtml}
-    ${faqHtml}`;
+    ${faqHtml}
+    ${closingHtml}`;
 }
 
 function renderDocs(config) {
@@ -594,11 +763,12 @@ function renderPricing(config) {
 }
 
 function renderContact(config) {
+  const loc = formatLocation(config.organization);
   return `<section class="hero" style="padding-bottom:24px;">
       <div class="container hero-single">
         <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Maintainers &amp; Community</div>
         <h1>Contact ${esc(config.name)} Maintainers</h1>
-        <p class="hero-lead">Maintained by ${esc(config.organization.legalName)} in ${esc(config.organization.locality)}, ${esc(config.organization.region)}, ${esc(config.organization.country)}.</p>
+        <p class="hero-lead">Maintained by ${esc(config.organization.legalName)}${loc ? ` in ${esc(loc)}` : ''}.</p>
       </div>
     </section>
     <section class="section" style="padding-top:28px;">
@@ -613,7 +783,7 @@ function renderContact(config) {
           <article class="card">
             <span class="card-tag">Email</span>
             <h3>Direct Engineering Contact</h3>
-            <p>For enterprise architecture questions, partnerships, or deployment help, reach the engineering team directly.</p>
+            <p>For enterprise architecture questions, open-source sponsorships, or deployment help, reach the engineering team directly.</p>
             <p style="margin-top:auto;"><a class="btn" href="mailto:${esc(config.organization.email)}">${esc(config.organization.email)}</a></p>
           </article>
           <article class="card">
@@ -628,6 +798,7 @@ function renderContact(config) {
 }
 
 function renderPrivacy(config) {
+  const loc = formatLocation(config.organization);
   return `<section class="hero" style="padding-bottom:24px;">
       <div class="container hero-single">
         <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Legal</div>
@@ -639,10 +810,10 @@ function renderPrivacy(config) {
       <div class="container">
         <article class="prose-card">
           <h2>Static Documentation Site</h2>
-          <p>${esc(config.name)} (${esc(config.origin)}) is a public documentation website operated by ${esc(config.organization.legalName)} (${esc(config.organization.locality)}, ${esc(config.organization.region)}, ${esc(config.organization.country)}).</p>
+          <p>${esc(config.name)} (${esc(config.origin)}) is a public documentation website operated by ${esc(config.organization.legalName)}${loc ? ` (${esc(loc)})` : ''}.</p>
           <p>This website sets no advertising cookies, runs no third-party ad trackers, and requires no account login to read documentation or query the public read-only <span class="inline-code">/ask</span> and <span class="inline-code">/mcp</span> endpoints.</p>
           <h2>Local Browser Preference</h2>
-          <p>If you toggle Light or Dark mode, your browser stores a single <span class="inline-code">aad_theme</span> preference in local storage. This value never leaves your browser.</p>
+          <p>If you toggle Light or Dark mode, your browser stores a single theme preference key in local storage. This value never leaves your browser.</p>
           <h2>Infrastructure Logs</h2>
           <p>Standard edge HTTP security and rate-limit logs may transiently process client IP addresses to protect public endpoints from abuse. Contact <a href="mailto:${esc(config.organization.email)}">${esc(config.organization.email)}</a> with any privacy questions.</p>
         </article>
@@ -774,6 +945,7 @@ export function buildPages(config, assets) {
 
 function renderPageMarkdown(config, page) {
   const origin = config.origin;
+  const loc = formatLocation(config.organization);
   const nav = [
     '## Navigation',
     `- [Overview](${origin}/index.md)`,
@@ -798,6 +970,16 @@ function renderPageMarkdown(config, page) {
       config.hero.installCommand ? `\n## Quickstart\n\n\`\`\`bash\n${config.hero.installCommand}\n\`\`\`` : '',
     ].filter(Boolean);
 
+    if (config.catalog?.length) {
+      for (const group of config.catalog) {
+        parts.push('', `## ${group.title}`);
+        if (group.summary) parts.push('', group.summary);
+        for (const item of group.items || []) {
+          const link = item.siteUrl || item.repoUrl || '';
+          parts.push(`- **${item.name}**${item.status ? ` (${item.status})` : ''}: ${item.description}${link ? ` (${link})` : ''}`);
+        }
+      }
+    }
     if (config.stats.length) {
       parts.push('', '## Key Metrics');
       for (const s of config.stats) {
@@ -875,7 +1057,7 @@ function renderPageMarkdown(config, page) {
     return [
       `# Contact ${config.name} Maintainers`,
       '',
-      `Maintained by ${config.organization.legalName} (${config.organization.locality}, ${config.organization.region}, ${config.organization.country}).`,
+      `Maintained by ${config.organization.legalName}${loc ? ` (${loc})` : ''}.`,
       '',
       config.repo.issuesUrl ? `- GitHub Issues: ${config.repo.issuesUrl}` : '',
       `- Engineering Email: ${config.organization.email}`,
@@ -893,7 +1075,7 @@ function renderPageMarkdown(config, page) {
     page.description,
     '',
     `Canonical URL: ${origin}${page.path}`,
-    `Operator: ${config.organization.legalName} (${config.organization.locality}, ${config.organization.region}, ${config.organization.country})`,
+    `Operator: ${config.organization.legalName}${loc ? ` (${loc})` : ''}`,
     `Contact: ${config.organization.email}`,
     '',
     nav,

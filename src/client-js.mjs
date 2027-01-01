@@ -4,17 +4,18 @@
  * - Light/Dark theme switcher
  * - Copy-to-clipboard controls
  * - Safari-safe "Open in AI" popover (ChatGPT, Claude, Gemini, Grok, Perplexity)
- * - Quickstart tab switcher
+ * - Quickstart tab switcher & catalog category filter
  * - fetch() hover pre-warmer for instant Safari + Chrome navigation
  * - Progressive browser WebMCP registration (navigator.modelContext)
  */
 export function buildClientScript(config) {
   const siteName = JSON.stringify(config.name);
+  const storageKey = JSON.stringify(config.brand?.themeStorageKey || 'aad_theme');
   return `(() => {
-  const STORAGE_KEY = 'aad_theme';
+  const STORAGE_KEY = ${storageKey};
 
-  // Theme toggle
   document.addEventListener('click', (event) => {
+    // Theme toggle
     const toggle = event.target?.closest?.('[data-theme-toggle]');
     if (toggle) {
       const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -48,6 +49,23 @@ export function buildClientScript(config) {
         });
         group.querySelectorAll('[data-tab-panel]').forEach((p) => {
           p.hidden = p.getAttribute('data-tab-panel') !== targetId;
+        });
+      }
+      return;
+    }
+
+    // Catalog filter pills
+    const filterBtn = event.target?.closest?.('[data-catalog-filter]');
+    if (filterBtn) {
+      const value = filterBtn.getAttribute('data-catalog-filter');
+      const scope = filterBtn.closest('[data-catalog-scope]');
+      if (scope && value) {
+        scope.querySelectorAll('[data-catalog-filter]').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b === filterBtn));
+        });
+        scope.querySelectorAll('[data-catalog-group]').forEach((g) => {
+          const cat = g.getAttribute('data-catalog-group');
+          g.hidden = value !== 'all' && cat !== value;
         });
       }
       return;

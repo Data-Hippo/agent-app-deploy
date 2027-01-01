@@ -32,11 +32,11 @@ export function loadSiteConfig(configPath, options = {}) {
     name: raw.organization?.name || raw.name,
     legalName: raw.organization?.legalName || raw.organization?.name || raw.name,
     url: raw.organization?.url || origin,
-    email: raw.organization?.email || raw.contactEmail || `hello@${domain}`,
+    email: raw.organization?.email || raw.contactEmail || `contact@${domain}`,
     securityEmail: raw.organization?.securityEmail || raw.securityEmail || raw.organization?.email || `security@${domain}`,
-    locality: raw.organization?.locality || 'Austin',
-    region: raw.organization?.region || 'TX',
-    country: raw.organization?.country || 'US',
+    locality: raw.organization?.locality || '',
+    region: raw.organization?.region || '',
+    country: raw.organization?.country || '',
     areaServed: raw.organization?.areaServed || 'Worldwide',
     sameAs: Array.isArray(raw.organization?.sameAs) ? raw.organization.sameAs : [],
   };
@@ -99,6 +99,22 @@ export function loadSiteConfig(configPath, options = {}) {
         },
       ];
 
+  const brand = {
+    logoSrc: raw.brand?.logoSrc || null,
+    logoAlt: raw.brand?.logoAlt || org.name,
+    logoWordmark: raw.brand?.logoWordmark || raw.name,
+    homeHref: raw.brand?.homeHref || '/',
+    productTag: raw.brand?.productTag || raw.parentBrand?.label || null,
+    productTagHref: raw.brand?.productTagHref || null,
+    backLink: raw.brand?.backLink || null,
+    themeStorageKey: raw.brand?.themeStorageKey || 'aad_theme',
+    footerTagline: raw.brand?.footerTagline || raw.tagline,
+    footerColumns: Array.isArray(raw.brand?.footerColumns) ? raw.brand.footerColumns : null,
+    footerWordmarkSrc: raw.brand?.footerWordmarkSrc || null,
+    footerWordmarkAlt: raw.brand?.footerWordmarkAlt || org.name,
+    preloadFonts: Array.isArray(raw.brand?.preloadFonts) ? raw.brand.preloadFonts : [],
+  };
+
   const normalized = {
     ...raw,
     baseDir,
@@ -108,9 +124,11 @@ export function loadSiteConfig(configPath, options = {}) {
     alternateDomains: Array.isArray(raw.alternateDomains) ? raw.alternateDomains : [],
     theme: raw.theme || 'minimal',
     customCssPath: raw.customCssPath ? resolve(baseDir, raw.customCssPath) : null,
+    sharedAssetsDir: raw.sharedAssetsDir ? resolve(baseDir, raw.sharedAssetsDir) : null,
     assetsDir: raw.assetsDir ? resolve(baseDir, raw.assetsDir) : null,
     brandMark: raw.brandMark || raw.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(),
     parentBrand: raw.parentBrand || null,
+    brand,
     category: raw.category || 'DeveloperApplication',
     operatingSystem: raw.operatingSystem || 'Linux, macOS, Windows',
     datePublished: raw.datePublished || today,
@@ -133,12 +151,15 @@ export function loadSiteConfig(configPath, options = {}) {
       highlights: Array.isArray(raw.hero?.highlights) ? raw.hero.highlights : [],
       screenshot: raw.hero?.screenshot || null,
       codePreview: raw.hero?.codePreview || null,
+      proofCard: Array.isArray(raw.hero?.proofCard) ? raw.hero.proofCard : null,
     },
+    catalog: Array.isArray(raw.catalog) ? raw.catalog : [],
     stats: Array.isArray(raw.stats) ? raw.stats : [],
     features: Array.isArray(raw.features) ? raw.features : [],
     quickstart: Array.isArray(raw.quickstart) ? raw.quickstart : [],
     architecture: raw.architecture || null,
     comparison: raw.comparison || null,
+    closingCta: raw.closingCta || null,
     docsSections: Array.isArray(raw.docsSections) ? raw.docsSections : [],
     faq: Array.isArray(raw.faq) ? raw.faq : [],
     releases: Array.isArray(raw.releases) && raw.releases.length > 0
@@ -167,7 +188,6 @@ export function loadSiteConfig(configPath, options = {}) {
     },
   };
 
-  // Validate zero em dashes in config strings to keep copy clean and pass agent-web-ranker checks.
   const emDashCheck = JSON.stringify(raw);
   if (emDashCheck.includes('\u2014')) {
     throw new Error(`Found em dash (U+2014) in ${absPath}. Replace em dashes with colons, commas, or parentheses.`);

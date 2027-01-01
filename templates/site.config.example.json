@@ -17,8 +17,8 @@
     "url": "https://example.com",
     "email": "hello@example.com",
     "securityEmail": "security@example.com",
-    "locality": "Austin",
-    "region": "TX",
+    "locality": "Your City",
+    "region": "Your State",
     "country": "US",
     "areaServed": "Worldwide",
     "sameAs": [
