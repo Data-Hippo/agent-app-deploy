@@ -146,6 +146,7 @@ export function loadSiteConfig(configPath, options = {}) {
       subhead: raw.hero?.subhead || '',
       installCommand: raw.hero?.installCommand || '',
       installLabel: raw.hero?.installLabel || 'Quickstart',
+      installUnderPreview: Boolean(raw.hero?.installUnderPreview),
       primaryCta: raw.hero?.primaryCta || { label: 'Get Started', href: '/docs/' },
       secondaryCta: raw.hero?.secondaryCta || (repo.url ? { label: 'View on GitHub', href: repo.url, external: true } : null),
       highlights: Array.isArray(raw.hero?.highlights) ? raw.hero.highlights : [],

@@ -532,8 +532,9 @@ function renderHome(config) {
     ? `<a class="btn btn-lg" href="${esc(hero.secondaryCta.href)}"${hero.secondaryCta.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(hero.secondaryCta.label)}</a>`
     : '';
 
+  const installUnderRight = Boolean(hero.installUnderPreview && hero.codePreview && hero.installCommand);
   const installBar = hero.installCommand
-    ? `<div class="install-bar">
+    ? `<div class="install-bar"${installUnderRight ? ' style="margin-top:12px;"' : ''}>
         <code>${esc(hero.installCommand)}</code>
         <button type="button" class="btn btn-sm" data-copy-text="${esc(hero.installCommand)}">Copy</button>
       </div>`
@@ -558,7 +559,9 @@ function renderHome(config) {
       </dl>
     </aside>`;
   } else if (hero.codePreview) {
-    rightPanel = renderCodeBlock(hero.codePreview.title || 'Quickstart', hero.codePreview.code, hero.codePreview.lang || 'bash');
+    rightPanel =
+      renderCodeBlock(hero.codePreview.title || 'Quickstart', hero.codePreview.code, hero.codePreview.lang || 'bash') +
+      (installUnderRight ? installBar : '');
   }
 
   const heroCopy = `<div>
@@ -570,7 +573,7 @@ function renderHome(config) {
       <a class="btn btn-primary btn-lg" href="${esc(hero.primaryCta.href)}">${esc(hero.primaryCta.label)}</a>
       ${secondaryCta}
     </div>
-    ${installBar}
+    ${installUnderRight ? '' : installBar}
     ${highlightsHtml}
   </div>`;
 
