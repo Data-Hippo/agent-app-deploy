@@ -1,0 +1,104 @@
+{
+  "slug": "example-oss",
+  "name": "Example OSS",
+  "brandMark": "EO",
+  "theme": "minimal",
+  "origin": "https://example-oss.example.com",
+  "title": "Example OSS | Fast Open-Source CLI and Site Template",
+  "tagline": "A clean, fast open-source tool with a 100/100 ranked documentation website.",
+  "description": "Example OSS ships a single-binary workflow, structured Markdown docs, and a live Streamable-HTTP MCP server deployed to Cloudflare Pages.",
+  "category": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows",
+  "datePublished": "2027-01-01",
+  "dateModified": "2027-01-01",
+  "organization": {
+    "name": "Example Org",
+    "legalName": "Example Org Inc.",
+    "url": "https://example.com",
+    "email": "hello@example.com",
+    "securityEmail": "security@example.com",
+    "locality": "Austin",
+    "region": "TX",
+    "country": "US",
+    "areaServed": "Worldwide",
+    "sameAs": [
+      "https://github.com/example/example-oss"
+    ]
+  },
+  "repo": {
+    "url": "https://github.com/example/example-oss",
+    "owner": "example",
+    "name": "example-oss",
+    "license": "Apache-2.0",
+    "version": "0.1.0"
+  },
+  "hero": {
+    "eyebrow": "Apache-2.0 Open Source",
+    "heading": "Ship a fast OSS project page in 60 seconds",
+    "subhead": "One JSON config generates lean HTML, Markdown mirrors, .well-known manifests, and a live Cloudflare Pages MCP server.",
+    "installCommand": "npx agent-app-deploy build --config site.config.json --out dist",
+    "primaryCta": { "label": "Read the Docs", "href": "/docs/" },
+    "secondaryCta": { "label": "View on GitHub", "href": "https://github.com/example/example-oss", "external": true },
+    "highlights": [
+      "Zero runtime dependencies",
+      "Built for agent-web-ranker 100/100",
+      "Instant subdomain to custom domain swap"
+    ]
+  },
+  "stats": [
+    { "value": "< 25 KB", "label": "Homepage HTML", "detail": "Well below 250 KB AI scanner limits" },
+    { "value": "0 deps", "label": "Build runtime", "detail": "Pure Node.js 20+ ESM" },
+    { "value": "$0/mo", "label": "Cloudflare Pages", "detail": "Free global edge with Pages Functions" }
+  ],
+  "features": [
+    {
+      "tag": "SEO + AI",
+      "title": "Built-in agent-web-ranker standards",
+      "description": "Generates robots.txt, direct child sitemap-0.xml, llms.txt, AGENTS.md, lowercase /agents.md, Accept: text/markdown, and full .well-known/* manifests."
+    },
+    {
+      "tag": "Edge MCP",
+      "title": "Real Streamable-HTTP MCP and /ask",
+      "description": "Ships a self-contained Cloudflare Pages _worker.js with protocol negotiation (2025-06-18), outputSchema on every tool, and grounded Q&A."
+    },
+    {
+      "tag": "Portable",
+      "title": "Subdomain today, standalone domain tomorrow",
+      "description": "Start on a project subdomain and graduate to a dedicated domain by changing one line in site.config.json."
+    }
+  ],
+  "quickstart": [
+    {
+      "label": "Build & Preview",
+      "title": "Build and preview locally",
+      "code": "node bin/agent-app-deploy.mjs build --config site.config.json --out dist\nnode bin/agent-app-deploy.mjs serve --dir dist --port 4310"
+    },
+    {
+      "label": "Deploy",
+      "title": "Deploy to Cloudflare Pages",
+      "code": "npx wrangler pages deploy dist --project-name example-oss-site"
+    }
+  ],
+  "docsSections": [
+    {
+      "id": "installation",
+      "title": "Installation",
+      "paragraphs": [
+        "Example OSS requires Node.js 20 or newer with zero external packages to build or preview locally."
+      ],
+      "codeTitle": "Quickstart",
+      "code": "npx agent-app-deploy init ./my-site\nnpx agent-app-deploy build --config ./my-site/site.config.json --out ./my-site/dist"
+    }
+  ],
+  "faq": [
+    {
+      "q": "Can I switch from a subdomain to a standalone domain later?",
+      "a": "Yes. Update the origin field in site.config.json (or pass --origin https://newdomain.dev), rebuild, and attach the custom domain in Cloudflare Pages."
+    }
+  ],
+  "cloudflare": {
+    "projectName": "example-oss-site",
+    "productionBranch": "main",
+    "customDomains": ["example-oss.example.com"]
+  }
+}

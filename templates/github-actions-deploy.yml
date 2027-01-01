@@ -1,0 +1,38 @@
+name: Build and Deploy OSS Site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build static site and Cloudflare Pages _worker.js
+        run: |
+          npx agent-app-deploy build --config site.config.json --out dist
+          npx agent-app-deploy doctor --dir dist
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main
+
+      - name: Post-deploy agent-web-ranker audit
+        if: vars.SITE_ORIGIN != ''
+        run: |
+          sleep 5
+          git clone --depth 1 https://github.com/Data-Hippo/agent-web-ranker.git /tmp/awr
+          node /tmp/awr/skills/agent-web-ranker/scripts/audit-site.mjs "${{ vars.SITE_ORIGIN }}"

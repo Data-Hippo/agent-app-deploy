@@ -1,0 +1,902 @@
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function cleanId(origin, fragment) {
+  return `${origin.split('#')[0].replace(/\/+$/, '')}/#${fragment.replace(/^#/, '')}`;
+}
+
+function formatPrice(tier) {
+  if (typeof tier.price === 'number') {
+    const symbol = tier.priceCurrency === 'EUR' ? '€' : tier.priceCurrency === 'GBP' ? '£' : '$';
+    return `${symbol}${tier.price}`;
+  }
+  return esc(tier.priceLabel || 'Custom');
+}
+
+function buildJsonLd(config, page) {
+  const origin = config.origin;
+  const orgId = cleanId(origin, 'organization');
+  const siteId = cleanId(origin, 'website');
+  const softwareId = cleanId(origin, 'software');
+  const pageUrl = `${origin}${page.path}`;
+
+  const org = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    '@id': orgId,
+    name: config.organization.name,
+    legalName: config.organization.legalName,
+    ...(config.alternateDomains.length ? { alternateName: config.alternateDomains } : {}),
+    url: config.organization.url,
+    email: config.organization.email,
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: config.organization.locality,
+      addressRegion: config.organization.region,
+      addressCountry: config.organization.country,
+    },
+    areaServed: config.organization.areaServed,
+    ...(config.organization.sameAs.length ? { sameAs: config.organization.sameAs } : {}),
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'technical support',
+      email: config.organization.email,
+      url: `${origin}/contact/`,
+      availableLanguage: ['English'],
+    },
+    potentialAction: {
+      '@type': 'ViewAction',
+      name: `Explore ${config.name} documentation`,
+      target: `${origin}/docs/`,
+    },
+    logo: {
+      '@type': 'ImageObject',
+      url: `${origin}/assets/favicon.svg`,
+      width: 192,
+      height: 192,
+    },
+    description: config.description,
+  };
+
+  const graph = [
+    {
+      '@type': 'WebPage',
+      '@id': cleanId(origin, `webpage-${page.id}`),
+      url: pageUrl,
+      name: page.title,
+      description: page.description,
+      inLanguage: 'en',
+      datePublished: config.datePublished,
+      dateModified: config.dateModified,
+      isPartOf: { '@id': siteId },
+      about: { '@id': softwareId },
+    },
+    {
+      '@type': 'WebSite',
+      '@id': siteId,
+      name: config.name,
+      url: `${origin}/`,
+      publisher: { '@id': orgId },
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': softwareId,
+      name: config.name,
+      applicationCategory: config.category,
+      operatingSystem: config.operatingSystem,
+      softwareVersion: config.repo.version,
+      license: `https://opensource.org/licenses/${config.repo.license}`,
+      url: `${origin}/`,
+      ...(config.repo.url ? { codeRepository: config.repo.url } : {}),
+      provider: { '@id': orgId },
+    },
+  ];
+
+  if (page.id === 'home' && config.faq.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': cleanId(origin, 'faq'),
+      mainEntity: config.faq.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      })),
+    });
+  }
+
+  const scripts = [
+    `<script type="application/ld+json">${JSON.stringify(org)}</script>`,
+    `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>`,
+  ];
+
+  if (page.id === 'home' || page.id === 'pricing') {
+    const pricedOffers = config.pricing.tiers
+      .filter((t) => typeof t.price === 'number' && t.priceCurrency)
+      .map((t) => ({
+        '@type': 'Offer',
+        name: t.name,
+        url: `${origin}/pricing/`,
+        priceCurrency: t.priceCurrency,
+        price: t.price,
+        availability: 'https://schema.org/InStock',
+      }));
+
+    if (pricedOffers.length > 0) {
+      scripts.push(
+        `<script type="application/ld+json">${JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          '@id': cleanId(origin, 'offers'),
+          name: config.name,
+          applicationCategory: config.category,
+          operatingSystem: config.operatingSystem,
+          url: `${origin}/pricing/`,
+          offers: pricedOffers,
+        })}</script>`,
+      );
+    }
+  }
+
+  return scripts.join('\n  ');
+}
+
+function renderOpenInAi(config, page) {
+  const mdUrl = `${config.origin}${page.mdPath}`;
+  const prompt = `Read ${mdUrl} and help me evaluate and get started with ${config.name}.`;
+  const q = encodeURIComponent(prompt);
+  return `<div class="open-ai-wrap" data-open-ai-wrap>
+          <button type="button" class="btn btn-ghost btn-sm" data-open-ai-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="open-ai-menu-${page.id}">Open in AI &#8599;</button>
+          <div id="open-ai-menu-${page.id}" class="open-ai-menu" role="menu" aria-label="Open this page in an AI assistant" hidden data-open-ai-menu data-open-ai-prompt="${esc(prompt)}">
+            <a role="menuitem" target="_blank" rel="noopener noreferrer" href="https://chatgpt.com/?hints=search&amp;q=${q}"><span>ChatGPT</span><span>&#8599;</span></a>
+            <a role="menuitem" target="_blank" rel="noopener noreferrer" href="https://claude.ai/new?q=${q}"><span>Claude</span><span>&#8599;</span></a>
+            <a role="menuitem" target="_blank" rel="noopener noreferrer" data-copy-prompt="1" href="https://gemini.google.com/app"><span>Gemini (copies prompt)</span><span>&#8599;</span></a>
+            <a role="menuitem" target="_blank" rel="noopener noreferrer" href="https://grok.com/?q=${q}"><span>Grok</span><span>&#8599;</span></a>
+            <a role="menuitem" target="_blank" rel="noopener noreferrer" href="https://www.perplexity.ai/search?q=${q}"><span>Perplexity</span><span>&#8599;</span></a>
+            <div class="open-ai-divider" role="separator"></div>
+            <a role="menuitem" href="${esc(page.mdPath)}"><span>View Markdown</span><span>.md</span></a>
+          </div>
+        </div>`;
+}
+
+function renderLayout(config, page, bodyHtml, assets) {
+  const canonical = `${config.origin}${page.path}`;
+  const mdAlternate = `${config.origin}${page.mdPath}`;
+  const navHtml = config.navLinks
+    .map((link) => {
+      const current = link.href === page.path ? ' aria-current="page"' : '';
+      return `<a href="${esc(link.href)}"${current}>${esc(link.label)}</a>`;
+    })
+    .join('');
+
+  const parentHtml = config.parentBrand
+    ? `<span class="brand-parent">${esc(config.parentBrand.label)}</span>`
+    : '';
+
+  const repoAction = config.repo.url
+    ? `<a class="btn btn-sm" href="${esc(config.repo.url)}" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>`
+    : '';
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${esc(page.title)}</title>
+  <meta name="description" content="${esc(page.description)}" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="${esc(page.title)}" />
+  <meta property="og:description" content="${esc(page.description)}" />
+  <meta property="og:url" content="${esc(canonical)}" />
+  <meta property="og:site_name" content="${esc(config.name)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${esc(page.title)}" />
+  <meta name="twitter:description" content="${esc(page.description)}" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="canonical" href="${esc(canonical)}" />
+  <link rel="describedby" href="/AGENTS.md" type="text/markdown" title="Public agent instructions" />
+  <link rel="describedby" href="/llms.txt" type="text/plain" title="Public site directory for agents" />
+  <link rel="describedby" href="/.well-known/mcp/server-card.json" type="application/json" title="MCP server card" />
+  <link rel="describedby" href="/.well-known/agent-card.json" type="application/json" title="A2A Agent Card" />
+  <link rel="describedby" href="/.well-known/agent-skills/index.json" type="application/json" title="Agent Skills index" />
+  <link rel="service-desc" href="/openapi.json" type="application/json" title="OpenAPI specification" />
+  <link rel="api-catalog" href="/.well-known/api-catalog" type="application/linkset+json" />
+  <link rel="ard" href="/.well-known/ard.json" type="application/json" title="Agentic Resource Discovery catalog" />
+  <link rel="alternate" type="application/rss+xml" href="${esc(config.origin)}/feed.xml" title="${esc(config.name)} Releases" />
+  <link rel="alternate" type="text/markdown" href="${esc(mdAlternate)}" title="Markdown" />
+  <script>(function(){try{var s=localStorage.getItem('aad_theme');var d=s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})();</script>
+  <link rel="stylesheet" href="${esc(assets.cssPath)}" />
+  ${buildJsonLd(config, page)}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">${esc(config.brandMark)}</span>
+        <span>${esc(config.name)}</span>
+        ${parentHtml}
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        ${navHtml}
+      </nav>
+      <div class="header-actions">
+        ${renderOpenInAi(config, page)}
+        ${repoAction}
+        <button class="btn btn-ghost icon-btn" type="button" data-theme-toggle title="Toggle light and dark theme" aria-label="Toggle light and dark theme">
+          <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    ${bodyHtml}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <strong>${esc(config.name)}</strong> by <a href="${esc(config.organization.url)}">${esc(config.organization.name)}</a>
+          <div class="footer-meta">
+            ${esc(config.organization.legalName)} &middot; ${esc(config.organization.locality)}, ${esc(config.organization.region)}, ${esc(config.organization.country)} &middot; ${esc(config.repo.license)} License
+          </div>
+        </div>
+        <div class="footer-links" aria-label="Footer">
+          <a href="/docs/">Docs</a>
+          <a href="/pricing/">Pricing</a>
+          <a href="/contact/">Contact</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="/terms/">Terms</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/AGENTS.md">AGENTS.md</a>
+          <a href="/feed.xml">RSS</a>
+          <a href="/.well-known/mcp/server-card.json">MCP</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+  <script src="${esc(assets.jsPath)}" defer></script>
+</body>
+</html>
+`;
+}
+
+function renderPricingCards(config) {
+  return `<div class="pricing-grid">
+    ${config.pricing.tiers
+      .map((tier) => {
+        const cls = tier.featured ? 'price-card featured' : 'price-card';
+        const periodHtml = tier.period ? ` <span class="price-period">/ ${esc(tier.period)}</span>` : '';
+        const badgeHtml = tier.badge ? `<span class="card-tag">${esc(tier.badge)}</span>` : '';
+        const ctaAttrs = tier.ctaHref?.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : '';
+        const btnCls = tier.featured ? 'btn btn-primary' : 'btn';
+        return `<article class="${cls}">
+          ${badgeHtml}
+          <h3>${esc(tier.name)}</h3>
+          <div class="price-amount">${formatPrice(tier)}${periodHtml}</div>
+          <p>${esc(tier.description)}</p>
+          <ul class="check-list">
+            ${(tier.features || []).map((f) => `<li>${esc(f)}</li>`).join('')}
+          </ul>
+          <div style="margin-top:auto;padding-top:8px;">
+            <a class="${btnCls}" href="${esc(tier.ctaHref || '/docs/')}"${ctaAttrs}>${esc(tier.ctaLabel || 'Get started')}</a>
+          </div>
+        </article>`;
+      })
+      .join('\n    ')}
+  </div>`;
+}
+
+function renderCodeBlock(title, code, lang = 'bash') {
+  return `<div class="code-card">
+    <div class="code-head">
+      <span>${esc(title)}</span>
+      <button type="button" class="btn btn-sm" data-copy-text="${esc(code)}">Copy</button>
+    </div>
+    <pre><code class="language-${esc(lang)}">${esc(code)}</code></pre>
+  </div>`;
+}
+
+function renderHome(config) {
+  const { hero } = config;
+  const secondaryCta = hero.secondaryCta
+    ? `<a class="btn btn-lg" href="${esc(hero.secondaryCta.href)}"${hero.secondaryCta.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(hero.secondaryCta.label)}</a>`
+    : '';
+
+  const installBar = hero.installCommand
+    ? `<div class="install-bar">
+        <code>${esc(hero.installCommand)}</code>
+        <button type="button" class="btn btn-sm" data-copy-text="${esc(hero.installCommand)}">Copy</button>
+      </div>`
+    : '';
+
+  const highlightsHtml = hero.highlights.length
+    ? `<ul class="hero-highlights">${hero.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>`
+    : '';
+
+  const rightPreview = hero.codePreview
+    ? renderCodeBlock(hero.codePreview.title || 'Quickstart', hero.codePreview.code, hero.codePreview.lang || 'bash')
+    : '';
+
+  const heroInner = rightPreview
+    ? `<div class="hero-grid">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>${esc(hero.eyebrow)}</div>
+          <h1>${esc(hero.heading || config.name)}</h1>
+          <p class="hero-lead">${esc(hero.subhead || config.tagline)}</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" href="${esc(hero.primaryCta.href)}">${esc(hero.primaryCta.label)}</a>
+            ${secondaryCta}
+          </div>
+          ${installBar}
+          ${highlightsHtml}
+        </div>
+        <div>${rightPreview}</div>
+      </div>`
+    : `<div class="hero-single">
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>${esc(hero.eyebrow)}</div>
+        <h1>${esc(hero.heading || config.name)}</h1>
+        <p class="hero-lead">${esc(hero.subhead || config.tagline)}</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="${esc(hero.primaryCta.href)}">${esc(hero.primaryCta.label)}</a>
+          ${secondaryCta}
+        </div>
+        ${installBar}
+        ${highlightsHtml}
+      </div>`;
+
+  let showcaseHtml = '';
+  if (hero.screenshot) {
+    const s = hero.screenshot;
+    const darkImg = s.darkSrc
+      ? `<img class="showcase-img-dark" src="${esc(s.darkSrc)}" alt="${esc(s.darkAlt || s.alt)}" width="${s.width || 1280}" height="${s.height || 520}" loading="eager" />`
+      : '';
+    const lightClass = s.darkSrc ? 'showcase-img-light' : '';
+    showcaseHtml = `<div class="showcase-card">
+      <div class="showcase-bar">
+        <span class="showcase-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span>${esc(s.caption || config.domain)}</span>
+      </div>
+      <img${lightClass ? ` class="${lightClass}"` : ''} src="${esc(s.lightSrc)}" alt="${esc(s.alt)}" width="${s.width || 1280}" height="${s.height || 520}" loading="eager" />
+      ${darkImg}
+    </div>`;
+  }
+
+  const statsHtml = config.stats.length
+    ? `<div class="stats-grid">
+        ${config.stats
+          .map(
+            (st) => `<div class="stat-card">
+          <div class="stat-value">${esc(st.value)}</div>
+          <div class="stat-label">${esc(st.label)}</div>
+          ${st.detail ? `<div class="stat-detail">${esc(st.detail)}</div>` : ''}
+        </div>`,
+          )
+          .join('')}
+      </div>`
+    : '';
+
+  const featuresHtml = config.features.length
+    ? `<section class="section" id="features">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">Capabilities</div>
+            <h2>Built for production teams and coding agents</h2>
+            <p class="section-sub">${esc(config.description)}</p>
+          </div>
+          <div class="card-grid">
+            ${config.features
+              .map(
+                (f) => `<article class="card">
+              ${f.tag ? `<span class="card-tag">${esc(f.tag)}</span>` : ''}
+              <h3>${esc(f.title)}</h3>
+              <p>${esc(f.description)}</p>
+            </article>`,
+              )
+              .join('')}
+          </div>
+        </div>
+      </section>`
+    : '';
+
+  let quickstartHtml = '';
+  if (config.quickstart.length > 0) {
+    const tabs = config.quickstart
+      .map(
+        (q, i) =>
+          `<button type="button" class="tab-btn" role="tab" aria-selected="${i === 0 ? 'true' : 'false'}" data-tab-target="qs-${i}">${esc(q.label)}</button>`,
+      )
+      .join('');
+    const panels = config.quickstart
+      .map(
+        (q, i) => `<div class="tab-panel" data-tab-panel="qs-${i}"${i === 0 ? '' : ' hidden'}>
+          ${q.note ? `<p class="section-sub" style="margin-bottom:12px;">${esc(q.note)}</p>` : ''}
+          ${renderCodeBlock(q.title || q.label, q.code, q.lang || 'bash')}
+        </div>`,
+      )
+      .join('');
+    quickstartHtml = `<section class="section" id="quickstart">
+      <div class="container" data-tabs>
+        <div class="section-head">
+          <div class="section-kicker">Quickstart</div>
+          <h2>Up and running in minutes</h2>
+          <p class="section-sub">Copy-paste commands with zero hidden setup steps.</p>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Quickstart options">${tabs}</div>
+        ${panels}
+      </div>
+    </section>`;
+  }
+
+  const comparisonHtml = config.comparison
+    ? `<section class="section" id="benchmarks">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">${esc(config.comparison.kicker || 'Benchmarks & Comparison')}</div>
+            <h2>${esc(config.comparison.title)}</h2>
+            ${config.comparison.subtitle ? `<p class="section-sub">${esc(config.comparison.subtitle)}</p>` : ''}
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>${config.comparison.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>
+              </thead>
+              <tbody>
+                ${config.comparison.rows
+                  .map(
+                    (row) =>
+                      `<tr${row.highlight ? ' class="row-highlight"' : ''}>${row.cells.map((cell) => `<td>${esc(cell)}</td>`).join('')}</tr>`,
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>`
+    : '';
+
+  const architectureHtml = config.architecture
+    ? `<section class="section" id="architecture">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">Architecture</div>
+            <h2>${esc(config.architecture.title || 'How it fits together')}</h2>
+            ${config.architecture.summary ? `<p class="section-sub">${esc(config.architecture.summary)}</p>` : ''}
+          </div>
+          ${renderCodeBlock(config.architecture.caption || 'System diagram', config.architecture.diagram, 'text')}
+        </div>
+      </section>`
+    : '';
+
+  const pricingHtml = `<section class="section" id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">License &amp; Cost</div>
+          <h2>${esc(config.pricing.headline)}</h2>
+          <p class="section-sub">${esc(config.pricing.summary)}</p>
+        </div>
+        ${renderPricingCards(config)}
+      </div>
+    </section>`;
+
+  const faqHtml = config.faq.length
+    ? `<section class="section" id="faq">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">FAQ</div>
+            <h2>Common questions</h2>
+          </div>
+          <div class="faq-list">
+            ${config.faq
+              .map(
+                (item, idx) => `<details class="faq-item"${idx === 0 ? ' open' : ''}>
+              <summary>${esc(item.q)}</summary>
+              <p>${esc(item.a)}</p>
+            </details>`,
+              )
+              .join('')}
+          </div>
+        </div>
+      </section>`
+    : '';
+
+  return `<section class="hero">
+      <div class="container">
+        ${heroInner}
+        ${showcaseHtml}
+        ${statsHtml}
+      </div>
+    </section>
+    ${featuresHtml}
+    ${quickstartHtml}
+    ${comparisonHtml}
+    ${architectureHtml}
+    ${pricingHtml}
+    ${faqHtml}`;
+}
+
+function renderDocs(config) {
+  const mcpUrl = `${config.origin}/mcp`;
+  const mcpCommands = `# Connect any MCP client to ${config.name} public documentation\nnpx -y mcp-remote ${mcpUrl}\n\n# Inspect live tools and resources\nnpx @modelcontextprotocol/inspector ${mcpUrl}`;
+
+  const sectionsHtml = config.docsSections
+    .map(
+      (sec) => `<article class="prose-card" id="${esc(sec.id || sec.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}">
+        <h2>${esc(sec.title)}</h2>
+        ${(sec.paragraphs || []).map((p) => `<p>${esc(p)}</p>`).join('')}
+        ${sec.bullets?.length ? `<ul>${sec.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+        ${sec.code ? renderCodeBlock(sec.codeTitle || sec.title, sec.code, sec.lang || 'bash') : ''}
+      </article>`,
+    )
+    .join('\n');
+
+  return `<section class="hero" style="padding-bottom:24px;">
+      <div class="container hero-single">
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Documentation</div>
+        <h1>${esc(config.name)} Documentation</h1>
+        <p class="hero-lead">${esc(config.tagline)} Read the quickstart, architecture, CLI reference, or query this site programmatically over MCP and HTTP.</p>
+      </div>
+    </section>
+    <section class="section" style="padding-top:28px;">
+      <div class="container">
+        ${sectionsHtml}
+        <article class="prose-card" id="agent-interfaces">
+          <h2>Agent &amp; MCP Access</h2>
+          <p>Coding agents and AI assistants can read every page as clean Markdown via <span class="inline-code">Accept: text/markdown</span>, browse <a href="/llms.txt">/llms.txt</a> and <a href="/AGENTS.md">/AGENTS.md</a>, query grounded answers at <span class="inline-code">GET ${esc(config.origin)}/ask?query=...</span>, or connect directly to the public Streamable-HTTP MCP server at <span class="inline-code">POST ${esc(mcpUrl)}</span>.</p>
+          ${renderCodeBlock('Connect via MCP', mcpCommands, 'bash')}
+        </article>
+      </div>
+    </section>`;
+}
+
+function renderPricing(config) {
+  const infraHtml = config.pricing.infraNotes.length
+    ? `<div class="prose-card" style="margin-top:24px;">
+        <h2>Typical Self-Hosting Infrastructure Costs</h2>
+        <ul>${config.pricing.infraNotes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
+      </div>`
+    : '';
+
+  const supportHtml = config.pricing.supportNote
+    ? `<div class="prose-card" style="margin-top:16px;">
+        <h2>Enterprise Support &amp; Custom Integrations</h2>
+        <p>${esc(config.pricing.supportNote)}</p>
+        <p><a class="btn" href="/contact/">Contact ${esc(config.organization.name)}</a></p>
+      </div>`
+    : '';
+
+  return `<section class="hero" style="padding-bottom:24px;">
+      <div class="container hero-single">
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>${esc(config.repo.license)} License</div>
+        <h1>${esc(config.name)} Pricing &amp; Licensing</h1>
+        <p class="hero-lead">${esc(config.pricing.summary)}</p>
+      </div>
+    </section>
+    <section class="section" style="padding-top:28px;">
+      <div class="container">
+        ${renderPricingCards(config)}
+        ${infraHtml}
+        ${supportHtml}
+      </div>
+    </section>`;
+}
+
+function renderContact(config) {
+  return `<section class="hero" style="padding-bottom:24px;">
+      <div class="container hero-single">
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Maintainers &amp; Community</div>
+        <h1>Contact ${esc(config.name)} Maintainers</h1>
+        <p class="hero-lead">Maintained by ${esc(config.organization.legalName)} in ${esc(config.organization.locality)}, ${esc(config.organization.region)}, ${esc(config.organization.country)}.</p>
+      </div>
+    </section>
+    <section class="section" style="padding-top:28px;">
+      <div class="container">
+        <div class="card-grid">
+          ${config.repo.issuesUrl ? `<article class="card">
+            <span class="card-tag">GitHub</span>
+            <h3>Bug Reports &amp; Feature Requests</h3>
+            <p>Open a public issue or pull request on GitHub so other users can track fixes and releases.</p>
+            <p style="margin-top:auto;"><a class="btn btn-primary" href="${esc(config.repo.issuesUrl)}" target="_blank" rel="noopener noreferrer">Open GitHub Issues &#8599;</a></p>
+          </article>` : ''}
+          <article class="card">
+            <span class="card-tag">Email</span>
+            <h3>Direct Engineering Contact</h3>
+            <p>For enterprise architecture questions, partnerships, or deployment help, reach the engineering team directly.</p>
+            <p style="margin-top:auto;"><a class="btn" href="mailto:${esc(config.organization.email)}">${esc(config.organization.email)}</a></p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Security</span>
+            <h3>Responsible Disclosure</h3>
+            <p>Report security vulnerabilities privately via email. Machine-readable policy is published at <a href="/.well-known/security.txt">/.well-known/security.txt</a>.</p>
+            <p style="margin-top:auto;"><a class="btn" href="mailto:${esc(config.organization.securityEmail)}">${esc(config.organization.securityEmail)}</a></p>
+          </article>
+        </div>
+      </div>
+    </section>`;
+}
+
+function renderPrivacy(config) {
+  return `<section class="hero" style="padding-bottom:24px;">
+      <div class="container hero-single">
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Legal</div>
+        <h1>Privacy Policy</h1>
+        <p class="hero-lead">Last updated ${esc(config.dateModified)} for ${esc(config.origin)}.</p>
+      </div>
+    </section>
+    <section class="section" style="padding-top:28px;">
+      <div class="container">
+        <article class="prose-card">
+          <h2>Static Documentation Site</h2>
+          <p>${esc(config.name)} (${esc(config.origin)}) is a public documentation website operated by ${esc(config.organization.legalName)} (${esc(config.organization.locality)}, ${esc(config.organization.region)}, ${esc(config.organization.country)}).</p>
+          <p>This website sets no advertising cookies, runs no third-party ad trackers, and requires no account login to read documentation or query the public read-only <span class="inline-code">/ask</span> and <span class="inline-code">/mcp</span> endpoints.</p>
+          <h2>Local Browser Preference</h2>
+          <p>If you toggle Light or Dark mode, your browser stores a single <span class="inline-code">aad_theme</span> preference in local storage. This value never leaves your browser.</p>
+          <h2>Infrastructure Logs</h2>
+          <p>Standard edge HTTP security and rate-limit logs may transiently process client IP addresses to protect public endpoints from abuse. Contact <a href="mailto:${esc(config.organization.email)}">${esc(config.organization.email)}</a> with any privacy questions.</p>
+        </article>
+      </div>
+    </section>`;
+}
+
+function renderTerms(config) {
+  return `<section class="hero" style="padding-bottom:24px;">
+      <div class="container hero-single">
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Legal</div>
+        <h1>Terms of Use</h1>
+        <p class="hero-lead">Last updated ${esc(config.dateModified)} for ${esc(config.origin)}.</p>
+      </div>
+    </section>
+    <section class="section" style="padding-top:28px;">
+      <div class="container">
+        <article class="prose-card">
+          <h2>Open-Source Software License</h2>
+          <p>The ${esc(config.name)} software repository is licensed under the ${esc(config.repo.license)} License. Source code usage, modification, and redistribution are governed by the license file in the project repository.</p>
+          <h2>Public Documentation &amp; Read-Only Endpoints</h2>
+          <p>Public documentation, Markdown mirrors, <span class="inline-code">/ask</span>, and <span class="inline-code">/mcp</span> endpoints are provided as-is without warranty of any kind. Automated clients must respect rate limits and avoid abusive request volumes.</p>
+          <h2>Contact</h2>
+          <p>Questions about these terms may be sent to <a href="mailto:${esc(config.organization.email)}">${esc(config.organization.email)}</a>.</p>
+        </article>
+      </div>
+    </section>`;
+}
+
+function renderNotFound(config) {
+  return `<section class="hero">
+      <div class="container hero-single">
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>404</div>
+        <h1>Page not found</h1>
+        <p class="hero-lead">The requested URL does not exist on ${esc(config.domain)}. Browse the main pages below or inspect <a href="/llms.txt">/llms.txt</a>.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="/">Go to Overview</a>
+          <a class="btn" href="/docs/">Read Docs</a>
+        </div>
+      </div>
+    </section>`;
+}
+
+export function buildPages(config, assets) {
+  const pageDefs = [
+    {
+      id: 'home',
+      path: '/',
+      file: 'index.html',
+      mdPath: '/index.md',
+      mdFile: 'index.md',
+      title: config.title,
+      description: config.description,
+      body: renderHome(config),
+    },
+    {
+      id: 'docs',
+      path: '/docs/',
+      file: 'docs/index.html',
+      mdPath: '/docs/index.md',
+      mdFile: 'docs/index.md',
+      title: `${config.name} Docs: Quickstart, CLI, and MCP`,
+      description: `Installation commands, architecture, CLI reference, and MCP access for ${config.name}.`,
+      body: renderDocs(config),
+    },
+    {
+      id: 'pricing',
+      path: '/pricing/',
+      file: 'pricing/index.html',
+      mdPath: '/pricing/index.md',
+      mdFile: 'pricing/index.md',
+      title: `${config.name} Pricing & ${config.repo.license} License`,
+      description: config.pricing.summary,
+      body: renderPricing(config),
+    },
+    {
+      id: 'contact',
+      path: '/contact/',
+      file: 'contact/index.html',
+      mdPath: '/contact/index.md',
+      mdFile: 'contact/index.md',
+      title: `Contact ${config.name} Maintainers`,
+      description: `GitHub issues, engineering email, and security contact for ${config.name}.`,
+      body: renderContact(config),
+    },
+    {
+      id: 'privacy',
+      path: '/privacy/',
+      file: 'privacy/index.html',
+      mdPath: '/privacy/index.md',
+      mdFile: 'privacy/index.md',
+      title: `${config.name} Privacy Policy`,
+      description: `Privacy policy for ${config.origin}.`,
+      body: renderPrivacy(config),
+    },
+    {
+      id: 'terms',
+      path: '/terms/',
+      file: 'terms/index.html',
+      mdPath: '/terms/index.md',
+      mdFile: 'terms/index.md',
+      title: `${config.name} Terms of Use`,
+      description: `Terms of use and ${config.repo.license} licensing for ${config.name}.`,
+      body: renderTerms(config),
+    },
+  ];
+
+  const htmlFiles = pageDefs.map((p) => ({
+    ...p,
+    html: renderLayout(config, p, p.body, assets),
+    markdown: renderPageMarkdown(config, p),
+  }));
+
+  const notFoundHtml = renderLayout(
+    config,
+    {
+      id: 'not-found',
+      path: '/404.html',
+      mdPath: '/index.md',
+      title: `Page Not Found | ${config.name}`,
+      description: `404 page for ${config.name}.`,
+    },
+    renderNotFound(config),
+    assets,
+  );
+
+  return { pages: htmlFiles, notFoundHtml };
+}
+
+function renderPageMarkdown(config, page) {
+  const origin = config.origin;
+  const nav = [
+    '## Navigation',
+    `- [Overview](${origin}/index.md)`,
+    `- [Docs](${origin}/docs/index.md)`,
+    `- [Pricing & License](${origin}/pricing/index.md)`,
+    `- [Contact](${origin}/contact/index.md)`,
+    `- [llms.txt](${origin}/llms.txt)`,
+    `- [MCP Endpoint](${origin}/mcp)`,
+  ].join('\n');
+
+  if (page.id === 'home') {
+    const parts = [
+      `# ${config.hero.heading || config.name}`,
+      '',
+      `> ${config.tagline}`,
+      '',
+      config.description,
+      '',
+      config.repo.url ? `- Repository: ${config.repo.url}` : '',
+      `- License: ${config.repo.license}`,
+      `- Version: ${config.repo.version}`,
+      config.hero.installCommand ? `\n## Quickstart\n\n\`\`\`bash\n${config.hero.installCommand}\n\`\`\`` : '',
+    ].filter(Boolean);
+
+    if (config.stats.length) {
+      parts.push('', '## Key Metrics');
+      for (const s of config.stats) {
+        parts.push(`- **${s.value}** ${s.label}${s.detail ? `: ${s.detail}` : ''}`);
+      }
+    }
+    if (config.features.length) {
+      parts.push('', '## Capabilities');
+      for (const f of config.features) {
+        parts.push(`- **${f.title}**: ${f.description}`);
+      }
+    }
+    if (config.faq.length) {
+      parts.push('', '## FAQ');
+      for (const q of config.faq) {
+        parts.push(`### ${q.q}`, '', q.a, '');
+      }
+    }
+    parts.push('', nav, '');
+    return parts.join('\n');
+  }
+
+  if (page.id === 'docs') {
+    const parts = [
+      `# ${config.name} Documentation`,
+      '',
+      `Canonical URL: ${origin}/docs/`,
+      '',
+    ];
+    for (const sec of config.docsSections) {
+      parts.push(`## ${sec.title}`, '');
+      for (const p of sec.paragraphs || []) parts.push(p, '');
+      for (const b of sec.bullets || []) parts.push(`- ${b}`);
+      if (sec.bullets?.length) parts.push('');
+      if (sec.code) {
+        parts.push(`\`\`\`${sec.lang || 'bash'}`, sec.code, '```', '');
+      }
+    }
+    parts.push(
+      '## MCP & Agent Access',
+      '',
+      '```bash',
+      `npx -y mcp-remote ${origin}/mcp`,
+      `npx @modelcontextprotocol/inspector ${origin}/mcp`,
+      '```',
+      '',
+      nav,
+      '',
+    );
+    return parts.join('\n');
+  }
+
+  if (page.id === 'pricing') {
+    const parts = [
+      `# ${config.name} Pricing & Licensing`,
+      '',
+      config.pricing.summary,
+      '',
+    ];
+    for (const tier of config.pricing.tiers) {
+      parts.push(`## ${tier.name} (${formatPrice(tier)}${tier.period ? ` / ${tier.period}` : ''})`, '', tier.description, '');
+      for (const f of tier.features || []) parts.push(`- ${f}`);
+      parts.push('');
+    }
+    if (config.pricing.infraNotes.length) {
+      parts.push('## Self-Hosting Costs', '');
+      for (const n of config.pricing.infraNotes) parts.push(`- ${n}`);
+      parts.push('');
+    }
+    parts.push(nav, '');
+    return parts.join('\n');
+  }
+
+  if (page.id === 'contact') {
+    return [
+      `# Contact ${config.name} Maintainers`,
+      '',
+      `Maintained by ${config.organization.legalName} (${config.organization.locality}, ${config.organization.region}, ${config.organization.country}).`,
+      '',
+      config.repo.issuesUrl ? `- GitHub Issues: ${config.repo.issuesUrl}` : '',
+      `- Engineering Email: ${config.organization.email}`,
+      `- Security Contact: ${config.organization.securityEmail}`,
+      `- Security Policy: ${origin}/.well-known/security.txt`,
+      '',
+      nav,
+      '',
+    ].filter(Boolean).join('\n');
+  }
+
+  return [
+    `# ${page.title}`,
+    '',
+    page.description,
+    '',
+    `Canonical URL: ${origin}${page.path}`,
+    `Operator: ${config.organization.legalName} (${config.organization.locality}, ${config.organization.region}, ${config.organization.country})`,
+    `Contact: ${config.organization.email}`,
+    '',
+    nav,
+    '',
+  ].join('\n');
+}
