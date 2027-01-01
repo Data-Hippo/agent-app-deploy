@@ -68,14 +68,9 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   background-color: var(--canvas);
-  background-image:
-    linear-gradient(var(--grid-minor) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
-  background-size: 64px 48px;
   color: var(--ink);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
-  text-rendering: geometricPrecision;
 }
 
 a { color: var(--lead); text-decoration: none; }
@@ -109,7 +104,6 @@ img { max-width: 100%; height: auto; display: block; }
   z-index: 50;
   background: var(--canvas);
   border-bottom: 1px solid var(--line);
-  transform: translateZ(0);
 }
 .header-inner {
   display: flex;
@@ -771,8 +765,8 @@ const DATAHIPPO_THEME_CSS = `
   --btn-primary-ink: #ffffff;
   --good: #116149;
   --good-bg: rgba(17, 97, 73, .09);
-  --shadow-card: 0 1px 2px rgba(20, 22, 38, .05), 0 8px 22px rgba(36, 55, 178, .06);
-  --shadow-float: 0 6px 18px rgba(20, 22, 38, .12), 0 18px 38px rgba(20, 22, 38, .14);
+  --shadow-card: 0 2px 8px rgba(20, 22, 38, .06);
+  --shadow-float: 0 12px 30px rgba(20, 22, 38, .14);
   --ring: 0 0 0 3px rgba(36, 55, 178, .22);
   --grid-minor: rgba(20, 22, 38, .016);
   --grid-major: rgba(20, 22, 38, .030);
@@ -798,8 +792,8 @@ html[data-theme="dark"] {
   --btn-primary-ink: #0e0f1c;
   --good: #5ef0a8;
   --good-bg: rgba(94, 240, 168, .12);
-  --shadow-card: inset 0 1px 0 rgba(238, 240, 250, .05), 0 8px 24px rgba(4, 5, 16, .34);
-  --shadow-float: inset 0 1px 0 rgba(238, 240, 250, .07), 0 16px 40px rgba(4, 5, 16, .55);
+  --shadow-card: 0 4px 14px rgba(4, 5, 16, .28);
+  --shadow-float: 0 14px 34px rgba(4, 5, 16, .48);
   --ring: 0 0 0 3px rgba(142, 155, 240, .30);
   --grid-minor: rgba(241, 242, 246, .012);
   --grid-major: rgba(241, 242, 246, .022);

@@ -361,7 +361,7 @@ function renderHome(config) {
   if (hero.screenshot) {
     const s = hero.screenshot;
     const darkImg = s.darkSrc
-      ? `<img class="showcase-img-dark" src="${esc(s.darkSrc)}" alt="${esc(s.darkAlt || s.alt)}" width="${s.width || 1280}" height="${s.height || 520}" loading="eager" />`
+      ? `<img class="showcase-img-dark" src="${esc(s.darkSrc)}" alt="${esc(s.darkAlt || s.alt)}" width="${s.width || 1280}" height="${s.height || 520}" loading="eager" decoding="async" />`
       : '';
     const lightClass = s.darkSrc ? 'showcase-img-light' : '';
     showcaseHtml = `<div class="showcase-card">
@@ -369,7 +369,7 @@ function renderHome(config) {
         <span class="showcase-dots" aria-hidden="true"><span></span><span></span><span></span></span>
         <span>${esc(s.caption || config.domain)}</span>
       </div>
-      <img${lightClass ? ` class="${lightClass}"` : ''} src="${esc(s.lightSrc)}" alt="${esc(s.alt)}" width="${s.width || 1280}" height="${s.height || 520}" loading="eager" />
+      <img${lightClass ? ` class="${lightClass}"` : ''} src="${esc(s.lightSrc)}" alt="${esc(s.alt)}" width="${s.width || 1280}" height="${s.height || 520}" loading="eager" decoding="async" />
       ${darkImg}
     </div>`;
   }
