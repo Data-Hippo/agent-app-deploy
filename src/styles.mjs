@@ -481,6 +481,10 @@ html[data-theme="dark"] .showcase-img-dark { display: block; }
 .section {
   padding: 44px 0;
   border-top: 1px solid var(--line);
+  scroll-margin-top: 76px;
+}
+.catalog-group {
+  scroll-margin-top: 84px;
 }
 .section-head {
   max-width: 68ch;
@@ -835,7 +839,10 @@ details.faq-item p {
 }
 .catalog-group[hidden] { display: none; }
 .catalog-grid {
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .catalog-grid { grid-template-columns: 1fr; }
 }
 .catalog-card-top {
   display: flex;
