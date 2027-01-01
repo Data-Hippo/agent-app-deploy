@@ -450,6 +450,79 @@ function renderCatalog(config) {
   </section>`;
 }
 
+function renderTableCell(rawCell) {
+  const text = String(rawCell ?? '');
+  const prefixes = [
+    ['[PASS] ', 'status-pill status-pass'],
+    ['[FAIL] ', 'status-pill status-fail'],
+    ['[WARN] ', 'status-pill status-warn'],
+    ['[INFO] ', 'status-pill status-info'],
+  ];
+  for (const [prefix, cls] of prefixes) {
+    if (text.startsWith(prefix)) {
+      return `<span class="${cls}">${esc(text.slice(prefix.length))}</span>`;
+    }
+  }
+  return esc(text);
+}
+
+function stripStatusPrefix(rawCell) {
+  return String(rawCell ?? '').replace(/^\[(PASS|FAIL|WARN|INFO)\]\s+/, '');
+}
+
+function renderComparisonSection(comp, fallbackId, domain) {
+  if (!comp) return '';
+  const id = comp.id || fallbackId;
+  let chartHtml = '';
+  if (comp.chart) {
+    const s = comp.chart;
+    const darkImg = s.darkSrc
+      ? `<img class="showcase-img-dark" src="${esc(s.darkSrc)}" alt="${esc(s.darkAlt || s.alt)}" width="${s.width || 1200}" height="${s.height || 660}" loading="lazy" decoding="async" />`
+      : '';
+    const lightClass = s.darkSrc ? 'showcase-img-light' : '';
+    chartHtml = `<div class="showcase-card comparison-chart">
+      <div class="showcase-bar">
+        <span class="showcase-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span>${esc(s.caption || domain)}</span>
+      </div>
+      <img${lightClass ? ` class="${lightClass}"` : ''} src="${esc(s.lightSrc)}" alt="${esc(s.alt)}" width="${s.width || 1200}" height="${s.height || 660}" loading="lazy" decoding="async" />
+      ${darkImg}
+    </div>`;
+  }
+  const tableHtml = comp.columns?.length
+    ? `<div class="table-wrap">
+        <table>
+          <thead>
+            <tr>${comp.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>
+          </thead>
+          <tbody>
+            ${(comp.rows || [])
+              .map(
+                (row) =>
+                  `<tr${row.highlight ? ' class="row-highlight"' : ''}>${row.cells.map((cell) => `<td>${renderTableCell(cell)}</td>`).join('')}</tr>`,
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>`
+    : '';
+  const footnoteHtml = comp.footnote
+    ? `<p class="table-footnote">${esc(comp.footnote)}</p>`
+    : '';
+  return `<section class="section" id="${esc(id)}">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">${esc(comp.kicker || 'Benchmarks & Comparison')}</div>
+            <h2>${esc(comp.title)}</h2>
+            ${comp.subtitle ? `<p class="section-sub">${esc(comp.subtitle)}</p>` : ''}
+          </div>
+          ${chartHtml}
+          ${tableHtml}
+          ${footnoteHtml}
+        </div>
+      </section>`;
+}
+
 function renderHome(config) {
   const { hero } = config;
   const backLinkHtml = config.brand.backLink
@@ -590,32 +663,12 @@ function renderHome(config) {
     </section>`;
   }
 
-  const comparisonHtml = config.comparison
-    ? `<section class="section" id="benchmarks">
-        <div class="container">
-          <div class="section-head">
-            <div class="section-kicker">${esc(config.comparison.kicker || 'Benchmarks & Comparison')}</div>
-            <h2>${esc(config.comparison.title)}</h2>
-            ${config.comparison.subtitle ? `<p class="section-sub">${esc(config.comparison.subtitle)}</p>` : ''}
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>${config.comparison.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>
-              </thead>
-              <tbody>
-                ${config.comparison.rows
-                  .map(
-                    (row) =>
-                      `<tr${row.highlight ? ' class="row-highlight"' : ''}>${row.cells.map((cell) => `<td>${esc(cell)}</td>`).join('')}</tr>`,
-                  )
-                  .join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>`
-    : '';
+  const comparisonHtml = [
+    renderComparisonSection(config.comparison, 'benchmarks', config.domain),
+    ...(config.comparisons || []).map((c, idx) =>
+      renderComparisonSection(c, `comparison-${idx + 2}`, config.domain),
+    ),
+  ].join('\n');
 
   const architectureHtml = config.architecture
     ? `<section class="section" id="architecture">
@@ -992,6 +1045,20 @@ function renderPageMarkdown(config, page) {
       for (const f of config.features) {
         parts.push(`- **${f.title}**: ${f.description}`);
       }
+    }
+    const allTables = [config.comparison, ...(config.comparisons || [])].filter(Boolean);
+    for (const tbl of allTables) {
+      parts.push('', `## ${tbl.title}`);
+      if (tbl.subtitle) parts.push('', tbl.subtitle);
+      if (tbl.columns?.length && tbl.rows?.length) {
+        parts.push(
+          '',
+          `| ${tbl.columns.join(' | ')} |`,
+          `| ${tbl.columns.map(() => '---').join(' | ')} |`,
+          ...tbl.rows.map((r) => `| ${r.cells.map((c) => stripStatusPrefix(c).replace(/\|/g, '\\|')).join(' | ')} |`),
+        );
+      }
+      if (tbl.footnote) parts.push('', tbl.footnote);
     }
     if (config.faq.length) {
       parts.push('', '## FAQ');

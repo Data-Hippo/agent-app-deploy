@@ -655,6 +655,47 @@ tr.row-highlight td {
   background: var(--good-bg);
   font-weight: 600;
 }
+.comparison-chart {
+  margin-top: 0;
+  margin-bottom: 22px;
+}
+.table-footnote {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.status-pass {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.status-fail {
+  background: #fdecec;
+  color: #a61d24;
+}
+.status-warn {
+  background: #fef6e4;
+  color: #9a5b13;
+}
+.status-info {
+  background: var(--surface-soft);
+  color: var(--lead);
+}
+html[data-theme="dark"] .status-fail {
+  background: rgba(248, 113, 113, .16);
+  color: #fca5a5;
+}
+html[data-theme="dark"] .status-warn {
+  background: rgba(251, 191, 36, .16);
+  color: #fcd34d;
+}
 
 /* Pricing */
 .pricing-grid {

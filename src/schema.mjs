@@ -159,6 +159,7 @@ export function loadSiteConfig(configPath, options = {}) {
     quickstart: Array.isArray(raw.quickstart) ? raw.quickstart : [],
     architecture: raw.architecture || null,
     comparison: raw.comparison || null,
+    comparisons: Array.isArray(raw.comparisons) ? raw.comparisons : [],
     closingCta: raw.closingCta || null,
     docsSections: Array.isArray(raw.docsSections) ? raw.docsSections : [],
     faq: Array.isArray(raw.faq) ? raw.faq : [],
