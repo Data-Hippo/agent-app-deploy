@@ -806,6 +806,12 @@ tr.row-highlight td {
   font-size: 12.5px;
   color: var(--muted);
 }
+.matrix-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
 .matrix-legend-title {
   font-weight: 700;
   font-size: 14px;
@@ -814,10 +820,15 @@ tr.row-highlight td {
 .matrix-legend-items {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
   align-items: center;
 }
 .matrix-scroll {
+  overflow-x: auto;
+}
+.matrix-scroll[hidden],
+.matrix-details-panel[hidden] { display: none; }
+.matrix-details-panel {
   overflow-x: auto;
 }
 .matrix-table {

@@ -533,8 +533,9 @@ function renderBarChart(barChart, sectionId, tableFallbackHtml = '') {
   </div>`;
 }
 
-function renderMatrix(matrix) {
+function renderMatrix(matrix, sectionId, tableFallbackHtml = '') {
   if (!matrix || !Array.isArray(matrix.columns) || !Array.isArray(matrix.rows)) return '';
+  const hasTableTab = Boolean(matrix.includeTableTab && tableFallbackHtml);
   const renderCell = (cell) => {
     const obj = typeof cell === 'string' ? { state: cell } : cell || {};
     const st = obj.state || 'no';
@@ -543,16 +544,28 @@ function renderMatrix(matrix) {
     const label = st === 'ok' ? 'Safe' : st === 'pt' ? 'Partial' : 'Vulnerable or missing';
     return `<span class="mx-badge mx-${esc(st)}"${tip} aria-label="${esc(obj.tip || label)}">${glyph}</span>`;
   };
-  return `<div class="matrix-card">
+  const toggleHtml = hasTableTab
+    ? `<div class="bench-tabs" role="tablist" aria-label="View mode">
+        <button type="button" class="tab-btn btn-sm" role="tab" aria-selected="true" data-tab-target="${esc(sectionId)}-mx-grid">${esc(matrix.gridTabLabel || 'Matrix')}</button>
+        <button type="button" class="tab-btn btn-sm" role="tab" aria-selected="false" data-tab-target="${esc(sectionId)}-mx-table">${esc(matrix.tableTabLabel || 'Details')}</button>
+      </div>`
+    : '';
+  const tablePanelHtml = hasTableTab
+    ? `<div class="matrix-details-panel" data-tab-panel="${esc(sectionId)}-mx-table" hidden>${tableFallbackHtml}</div>`
+    : '';
+  return `<div class="matrix-card"${hasTableTab ? ' data-tabs' : ''}>
     <div class="matrix-legend">
-      <span class="matrix-legend-title">${esc(matrix.title || 'Safety & Bug Matrix')}</span>
-      <div class="matrix-legend-items">
-        <span><span class="mx-badge mx-ok" aria-hidden="true">&#10003;</span> Safe / Built-in</span>
-        <span><span class="mx-badge mx-pt" aria-hidden="true">~</span> Partial / Opt-in</span>
-        <span><span class="mx-badge mx-no" aria-hidden="true">&#10007;</span> Bug / Missing</span>
+      <div class="matrix-head-left">
+        <span class="matrix-legend-title">${esc(matrix.title || 'Safety & Bug Matrix')}</span>
+        <div class="matrix-legend-items">
+          <span><span class="mx-badge mx-ok" aria-hidden="true">&#10003;</span> Safe</span>
+          <span><span class="mx-badge mx-pt" aria-hidden="true">~</span> Partial</span>
+          <span><span class="mx-badge mx-no" aria-hidden="true">&#10007;</span> Bug / Missing</span>
+        </div>
       </div>
+      ${toggleHtml}
     </div>
-    <div class="matrix-scroll">
+    <div class="matrix-scroll"${hasTableTab ? ` data-tab-panel="${esc(sectionId)}-mx-grid"` : ''}>
       <table class="matrix-table">
         <thead>
           <tr>
@@ -579,6 +592,7 @@ function renderMatrix(matrix) {
         </tbody>
       </table>
     </div>
+    ${tablePanelHtml}
   </div>`;
 }
 
@@ -602,12 +616,12 @@ function renderComparisonSection(comp, fallbackId, domain) {
         </table>`
     : '';
 
-  const tableInBarTab = Boolean(comp.barChart?.includeTableTab && rawTableInner);
+  const tableInCardTab = Boolean((comp.barChart?.includeTableTab || comp.matrix?.includeTableTab) && rawTableInner);
   let chartHtml = '';
   if (comp.barChart) {
     chartHtml = renderBarChart(comp.barChart, id, rawTableInner);
   } else if (comp.matrix) {
-    chartHtml = renderMatrix(comp.matrix);
+    chartHtml = renderMatrix(comp.matrix, id, rawTableInner);
   } else if (comp.chart) {
     const s = comp.chart;
     const darkImg = s.darkSrc
@@ -623,7 +637,7 @@ function renderComparisonSection(comp, fallbackId, domain) {
       ${darkImg}
     </div>`;
   }
-  const tableHtml = !tableInBarTab && rawTableInner ? `<div class="${wrapCls}">${rawTableInner}</div>` : '';
+  const tableHtml = !tableInCardTab && rawTableInner ? `<div class="${wrapCls}">${rawTableInner}</div>` : '';
   const footnoteHtml = comp.footnote
     ? `<p class="table-footnote">${esc(comp.footnote)}</p>`
     : '';
