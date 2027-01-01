@@ -412,6 +412,7 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 .hero-highlights li::before {
   content: "";
